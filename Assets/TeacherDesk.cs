@@ -1,0 +1,285 @@
+using System;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+[RequireComponent(typeof(Camera))]
+[DisallowMultipleComponent]
+public sealed class TeacherDesk : MonoBehaviour
+{
+    [SerializeField] private Transform classroomRoot;
+    [SerializeField] private MeshRenderer display;
+    [SerializeField] private MeshRenderer indicator;
+    [SerializeField] private MeshRenderer powerButton;
+    [SerializeField] private Transform powerCuePoint;
+    [SerializeField] private TeacherDeskComputer computerInterface;
+    [SerializeField] private Material screenOff;
+    [SerializeField] private Material screenBoot;
+    [SerializeField] private Material indicatorOff;
+    [SerializeField] private Material indicatorOn;
+    [SerializeField] private Material powerOnHover;
+    [SerializeField] private Material deskWood;
+    [SerializeField] private Material deskMetal;
+    [SerializeField] private Material monitorCase;
+
+    private static readonly int PowerGlow = Shader.PropertyToID("_TeacherDeskPowerGlow");
+    private static readonly int BootElapsed = Shader.PropertyToID("_TeacherDeskBootElapsed");
+    private const float BootDuration = 2.2f;
+    private const float FocusDuration = 0.5f;
+    private const float FocusDistance = 0.79f;
+    private Camera view;
+    private InputAction toggleFocusAction;
+    private GameObject rearWorkstations;
+    private Quaternion homeRotation;
+    private Vector3 homePosition;
+    private float homePitch;
+    private Material buttonOff;
+    private GUIStyle textStyle;
+    private GUIStyle badgeStyle;
+    private Texture2D powerGlow;
+    private Texture2D wallpaper;
+    private float yaw;
+    private float pitch;
+    private float bootEnds;
+    private float focusBlend;
+    private bool powered;
+    private bool wasBooting;
+    private bool focusOnMonitor;
+    private bool hovered;
+    private Vector2 powerCue;
+
+    private void Awake()
+    {
+        view = GetComponent<Camera>();
+        homeRotation = transform.localRotation;
+        homePosition = transform.localPosition;
+        homePitch = Mathf.DeltaAngle(0f, transform.localEulerAngles.x);
+        buttonOff = powerButton.sharedMaterial;
+        wallpaper = LoadLockWallpaper();
+        computerInterface.Initialize(wallpaper);
+        rearWorkstations = TeacherDeskRoom.SpawnRearWorkstations(classroomRoot, deskWood, deskMetal, monitorCase);
+        powerGlow = CreatePowerGlow();
+        toggleFocusAction = new InputAction("Переключить вид моноблока", InputActionType.Button, "<Keyboard>/escape");
+        toggleFocusAction.performed += ToggleMonitorFocus;
+    }
+
+    private void OnEnable()
+    {
+        toggleFocusAction.Enable();
+    }
+
+    private void OnDisable()
+    {
+        toggleFocusAction?.Disable();
+    }
+
+    private void Update()
+    {
+        Mouse mouse = Mouse.current;
+        Keyboard keyboard = Keyboard.current;
+        float now = Time.unscaledTime;
+        bool booting = powered && now < bootEnds;
+        if (wasBooting && powered && !booting)
+            focusOnMonitor = true;
+
+        if (!focusOnMonitor && keyboard != null)
+        {
+            float step = 90f * Time.unscaledDeltaTime;
+            yaw += ((keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0)) * step;
+            pitch += ((keyboard.sKey.isPressed ? 1 : 0) - (keyboard.wKey.isPressed ? 1 : 0)) * step;
+            if (keyboard.homeKey.wasPressedThisFrame)
+            {
+                yaw = 0f;
+                pitch = 0f;
+            }
+        }
+
+        UpdateView();
+
+        // Project both the rear switch and the edge you can reach from the chair.
+        Vector3 position = powerButton.transform.position;
+        Vector3 edge = view.WorldToScreenPoint(powerCuePoint.position);
+        Vector3 button = view.WorldToScreenPoint(position);
+        powerCue = new Vector2(edge.x, edge.y);
+        Vector2 pointer = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
+        float hoverRadius = Mathf.Clamp(Screen.height * 0.04f, 18f, 42f);
+        hovered = mouse != null && view.pixelRect.Contains(pointer) &&
+            (IsNearPowerPoint(edge, pointer, hoverRadius) || IsNearPowerPoint(button, pointer, hoverRadius));
+
+        if (hovered && mouse.leftButton.wasPressedThisFrame)
+        {
+            powered = !powered;
+            bootEnds = now + BootDuration;
+            if (!powered)
+                focusOnMonitor = false;
+        }
+
+        booting = powered && now < bootEnds;
+        wasBooting = booting;
+        powerButton.sharedMaterial = hovered ? powerOnHover : buttonOff;
+        Shader.SetGlobalVector(PowerGlow, new Vector4(position.x, position.y, position.z, hovered ? 1.5f : 0f));
+        if (booting)
+            Shader.SetGlobalFloat(BootElapsed, now - (bootEnds - BootDuration));
+        display.sharedMaterial = booting ? screenBoot : screenOff;
+        indicator.sharedMaterial = powered ? indicatorOn : indicatorOff;
+        computerInterface.SetScreen(powered, booting);
+        if (mouse != null && view.pixelRect.Contains(pointer))
+            computerInterface.UpdatePointer(view.ScreenPointToRay(pointer), !hovered && mouse.leftButton.wasPressedThisFrame);
+    }
+
+    private void UpdateView()
+    {
+        yaw = Mathf.Repeat(yaw + 180f, 360f) - 180f;
+        pitch = Mathf.Clamp(pitch, -85f - homePitch, 85f - homePitch);
+        Quaternion seatRotation = Quaternion.AngleAxis(yaw, Vector3.up) * homeRotation *
+            Quaternion.AngleAxis(pitch, Vector3.right);
+        focusBlend = Mathf.MoveTowards(focusBlend, focusOnMonitor ? 1f : 0f, Time.unscaledDeltaTime / FocusDuration);
+        if (focusBlend == 0f)
+        {
+            transform.SetLocalPositionAndRotation(homePosition, seatRotation);
+            return;
+        }
+
+        Transform screen = display.transform;
+        Vector3 targetPosition = screen.position - screen.forward * FocusDistance;
+        Quaternion targetRotation = Quaternion.LookRotation(screen.forward, screen.up);
+        Transform parent = transform.parent;
+        if (parent != null)
+        {
+            targetPosition = parent.InverseTransformPoint(targetPosition);
+            targetRotation = Quaternion.Inverse(parent.rotation) * targetRotation;
+        }
+
+        float blend = Mathf.SmoothStep(0f, 1f, focusBlend);
+        transform.SetLocalPositionAndRotation(Vector3.Lerp(homePosition, targetPosition, blend),
+            Quaternion.Slerp(seatRotation, targetRotation, blend));
+    }
+
+    private bool IsNearPowerPoint(Vector3 projection, Vector2 pointer, float radius) =>
+        projection.z > view.nearClipPlane && ((Vector2)projection - pointer).sqrMagnitude <= radius * radius;
+
+    private void ToggleMonitorFocus(InputAction.CallbackContext _)
+    {
+        if (powered && Time.unscaledTime >= bootEnds && !wasBooting)
+            focusOnMonitor = !focusOnMonitor;
+    }
+
+    private void OnGUI()
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+
+        textStyle ??= new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 14,
+            alignment = TextAnchor.MiddleCenter,
+            normal = { textColor = new Color32(233, 242, 249, 255) }
+        };
+        badgeStyle ??= new GUIStyle(textStyle) { alignment = TextAnchor.MiddleLeft };
+
+        string status = powered
+            ? (Time.unscaledTime < bootEnds ? "Моноблок запускается" : "Моноблок включён")
+            : "Моноблок выключен";
+        float statusWidth = badgeStyle.CalcSize(new GUIContent(status)).x + 42f;
+        Panel(new Rect(16f, 16f, statusWidth, 34f), new Color32(17, 28, 39, 235));
+        Panel(new Rect(27f, 30f, 7f, 7f), powered ? new Color32(92, 226, 204, 255) : new Color32(165, 177, 184, 255));
+        GUI.Label(new Rect(42f, 16f, statusWidth - 26f, 34f), status, badgeStyle);
+
+        string controls = focusOnMonitor ? "Esc — отойти от монитора" : "WASD — обзор   ·   ЛКМ — действие";
+        if (powered && !wasBooting && !focusOnMonitor)
+            controls += "   ·   Esc — к монитору";
+        float controlsWidth = textStyle.CalcSize(new GUIContent(controls)).x + 24f;
+        Rect controlsRect = new((Screen.width - controlsWidth) * 0.5f, Screen.height - 46f, controlsWidth, 30f);
+        Panel(controlsRect, new Color32(17, 28, 39, 235));
+        GUI.Label(controlsRect, controls, textStyle);
+
+        if (!hovered)
+            return;
+
+        Vector2 guiPoint = new(powerCue.x, Screen.height - powerCue.y);
+        float glowSize = Mathf.Clamp(Screen.height * 0.075f, 31f, 66f);
+        GUI.DrawTexture(new Rect(guiPoint.x - glowSize / 2f, guiPoint.y - glowSize / 2f, glowSize, glowSize), powerGlow);
+
+        string action = powered ? "Выключить моноблок" : "Включить моноблок";
+        float width = textStyle.CalcSize(new GUIContent(action)).x + 24f;
+        float labelY = guiPoint.y >= 60f ? guiPoint.y - 50f : guiPoint.y + 23f;
+        Rect tooltip = new(Mathf.Clamp(guiPoint.x - width * 0.5f, 6f, Mathf.Max(6f, Screen.width - width - 6f)),
+            labelY, width, 26f);
+        Panel(tooltip, new Color32(17, 28, 39, 245));
+        GUI.Label(tooltip, action, textStyle);
+    }
+
+    private void OnDestroy()
+    {
+        toggleFocusAction?.Dispose();
+        Shader.SetGlobalVector(PowerGlow, Vector4.zero);
+        if (rearWorkstations != null)
+            Destroy(rearWorkstations);
+        if (powerGlow != null)
+            Destroy(powerGlow);
+        if (wallpaper != null)
+            Destroy(wallpaper);
+    }
+
+    private static void Panel(Rect rect, Color color)
+    {
+        Color previous = GUI.color;
+        GUI.color = color;
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = previous;
+    }
+
+    private static Texture2D LoadLockWallpaper()
+    {
+        string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if (string.IsNullOrEmpty(windows))
+            return null;
+
+        string path = Path.Combine(windows, "Web", "Screen", "img100.jpg");
+        if (!File.Exists(path))
+            return null;
+
+        byte[] bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        Texture2D texture = new(2, 2, TextureFormat.RGB24, false) { name = "Стандартные обои экрана входа" };
+        if (texture.LoadImage(bytes, true))
+            return texture;
+
+        Destroy(texture);
+        return null;
+    }
+
+    private static Texture2D CreatePowerGlow()
+    {
+        const int size = 48;
+        Texture2D icon = new(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "Красная подсветка кнопки",
+            wrapMode = TextureWrapMode.Clamp
+        };
+        Color32[] pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                Vector2 point = new(x + 0.5f - size * 0.5f, y + 0.5f - size * 0.5f);
+                float radius = point.magnitude / (size * 0.5f);
+                float halo = Mathf.Pow(Mathf.Clamp01(1f - radius), 2.6f);
+                byte green = (byte)Mathf.Lerp(12f, 180f, Mathf.Clamp01(1f - radius * 8f));
+                pixels[y * size + x] = new Color32(255, green, green, (byte)(halo * 255f));
+            }
+        }
+
+        icon.SetPixels32(pixels);
+        icon.Apply(false, true);
+        return icon;
+    }
+}
