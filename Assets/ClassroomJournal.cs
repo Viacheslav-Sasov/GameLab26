@@ -1,0 +1,133 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+internal sealed class ClassroomJournal
+{
+    private readonly ClassroomSession session;
+    private readonly RectTransform[] attendanceButtons;
+    private readonly Text[] attendanceLabels;
+    private readonly Text[] variantLabels;
+    private readonly Text[] boardLabels = new Text[4];
+    private readonly RectTransform[] boardCards = new RectTransform[4];
+    private readonly Text[] notices = new Text[3];
+    private readonly Image check;
+    private readonly Image previous;
+    private readonly Image next;
+    private readonly RectTransform snapshotPanel;
+    private readonly StudentScreenView snapshotScreen;
+    private readonly Text snapshotCaption;
+    private readonly Image closeSnapshot;
+    private int boardPage;
+    private static readonly Color32 Ink = new(35, 64, 88, 255);
+
+    public ClassroomJournal(GameObject[] pages, Font font, ClassroomSession session)
+    {
+        this.session = session;
+        attendanceButtons = new RectTransform[session.Students.Length];
+        attendanceLabels = new Text[session.Students.Length];
+        variantLabels = new Text[session.Students.Length];
+        RectTransform[] panels = new RectTransform[3];
+        string[] headings = { "Доска почёта", "Лабораторная № 1 · Таблица вариантов", "Журнал присутствующих" };
+        for (int i = 0; i < panels.Length; i++)
+        {
+            panels[i] = ComputerUI.Panel(pages[i].transform, headings[i], new Vector2(36, 184), new Vector2(884, 250), new Color32(242, 247, 245, 255)).rectTransform;
+            ComputerUI.Label(panels[i], font, headings[i], new Vector2(12, 8), new Vector2(580, 28), 20, Ink);
+            notices[i] = ComputerUI.Label(panels[i], font, "", new Vector2(12, 225), new Vector2(860, 23), 13, Ink);
+        }
+        previous = Button(panels[0], font, "←", new Vector2(748, 6), new Vector2(54, 30));
+        next = Button(panels[0], font, "→", new Vector2(812, 6), new Vector2(54, 30));
+        for (int i = 0; i < boardLabels.Length; i++)
+        {
+            RectTransform card = ComputerUI.Panel(panels[0], "Замечание", new Vector2(12 + (i % 2) * 430, 44 + (i / 2) * 84), new Vector2(420, 78), Color.white).rectTransform;
+            boardCards[i] = card;
+            boardLabels[i] = ComputerUI.Label(card, font, "", new Vector2(8, 5), new Vector2(404, 70), 14, Ink);
+        }
+        snapshotPanel = ComputerUI.Panel(panels[0], "Снимок нарушения", Vector2.zero, new Vector2(884, 250), new Color32(242, 247, 245, 255)).rectTransform;
+        snapshotCaption = ComputerUI.Label(snapshotPanel, font, "", new Vector2(12, 8), new Vector2(670, 30), 18, Ink);
+        closeSnapshot = Button(snapshotPanel, font, "← К замечаниям", new Vector2(720, 6), new Vector2(148, 30));
+        snapshotScreen = new StudentScreenView(snapshotPanel, font, new Vector2(12, 41), new Vector2(608, 326), false);
+        snapshotScreen.Root.localScale = Vector3.one * 0.62f;
+        snapshotPanel.gameObject.SetActive(false);
+        check = Button(panels[2], font, "Проверить журнал", new Vector2(648, 6), new Vector2(220, 30));
+        for (int i = 0; i < session.Students.Length; i++)
+        {
+            Vector2 position = new Vector2(12 + (i / 7) * 430, 44 + (i % 7) * 25);
+            Image row = Button(panels[2], font, "", position, new Vector2(420, 23));
+            attendanceButtons[i] = row.rectTransform;
+            attendanceLabels[i] = row.GetComponentInChildren<Text>();
+            variantLabels[i] = ComputerUI.Label(panels[1], font, "", position, new Vector2(420, 24), 15, Ink);
+        }
+        Refresh();
+    }
+
+    private static Image Button(Transform parent, Font font, string text, Vector2 position, Vector2 size)
+    {
+        Image button = ComputerUI.Panel(parent, text, position, size, new Color32(214, 232, 225, 255));
+        ComputerUI.Label(button.transform, font, text, new Vector2(6, 2), size - new Vector2(12, 4), 14, Ink);
+        return button;
+    }
+
+    public void HandlePointer(int section, Vector3 point)
+    {
+        if (section == 2)
+        {
+            if (Contains(check.rectTransform, point)) session.CheckAttendance();
+            else for (int i = 0; i < attendanceButtons.Length; i++)
+                if (Contains(attendanceButtons[i], point)) { session.CycleAttendance(i); break; }
+        }
+        if (section == 0)
+        {
+            if (snapshotPanel.gameObject.activeSelf)
+            {
+                if (Contains(closeSnapshot.rectTransform, point)) snapshotPanel.gameObject.SetActive(false);
+                return;
+            }
+            if (Contains(previous.rectTransform, point)) boardPage = Mathf.Max(0, boardPage - 1);
+            else if (Contains(next.rectTransform, point)) boardPage = Mathf.Min(Mathf.Max(0, (session.Reports.Count - 1) / 4), boardPage + 1);
+            else
+            {
+                for (int i = 0; i < boardCards.Length; i++)
+                {
+                    int index = ReportIndex(i);
+                    if (index < 0 || !Contains(boardCards[i], point)) continue;
+                    ClassroomSession.Evidence item = session.Reports[index];
+                    snapshotCaption.text = $"{session.Students[item.StudentIndex].Name}  ·  {item.ActivityName}  ·  {item.CapturedAt:0} с";
+                    snapshotScreen.ShowEvidence(item);
+                    snapshotPanel.gameObject.SetActive(true);
+                    return;
+                }
+            }
+        }
+        Refresh();
+    }
+
+    public void Refresh()
+    {
+        for (int i = 0; i < session.Students.Length; i++)
+        {
+            ClassroomSession.Student student = session.Students[i];
+            string mark = student.Mark == ClassroomSession.Attendance.Present ? "Присутствует"
+                : student.Mark == ClassroomSession.Attendance.Absent ? "Отсутствует" : "Не проверен";
+            attendanceLabels[i].text = $"ПК-{i + 1:00}  {student.Name}  ·  {mark}";
+            variantLabels[i].text = $"{student.Name}  ·  вариант {student.Variant}  ·  доп.: {student.ExtraVariants}";
+        }
+        foreach (Text notice in notices) notice.text = session.Notice;
+        for (int i = 0; i < boardLabels.Length; i++)
+        {
+            int index = ReportIndex(i);
+            if (index < 0)
+            {
+                boardLabels[i].text = i == 0 && session.Reports.Count == 0
+                    ? "Замечаний пока нет.\nНаблюдайте за экранами через Veyon,\nзафиксируйте нарушение и оформите его." : "";
+                continue;
+            }
+            ClassroomSession.Evidence report = session.Reports[index];
+            ClassroomSession.Student student = session.Students[report.StudentIndex];
+            boardLabels[i].text = $"{student.Name}  ·  {report.CapturedAt:0} с\n{report.ActivityName}\nНажмите, чтобы открыть снимок";
+        }
+    }
+
+    private int ReportIndex(int slot) => session.Reports.Count - 1 - boardPage * boardCards.Length - slot;
+
+    private static bool Contains(RectTransform rect, Vector3 point) => rect.rect.Contains(rect.InverseTransformPoint(point));
+}

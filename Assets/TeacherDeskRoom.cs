@@ -5,7 +5,7 @@ internal static class TeacherDeskRoom
     private const float DeskHeight = 0.76f;
 
     public static GameObject BuildClassroom(Transform classroom, Material wood, Material metal, Material monitor,
-        Material chair, Material column)
+        Material chair, Material column, Font screenFont, out StudentComputer[] students)
     {
         GameObject layout = new("Мебель кабинета");
         layout.transform.SetParent(classroom, false);
@@ -27,6 +27,25 @@ internal static class TeacherDeskRoom
             StudentPlace(layout.transform, "Место ученика у правой стены", new Vector3(3.2f, 0f, z), 90f, wood, metal, monitor, chair, cube);
 
         CentralIsland(layout.transform, wood, metal, monitor, chair, cube);
+        var computers = new System.Collections.Generic.List<StudentComputer>();
+        // Only student stations join Veyon; the extra teacher station is excluded.
+        foreach (Transform station in layout.GetComponentsInChildren<Transform>())
+        {
+            if (!station.name.StartsWith("Место ученика")) continue;
+            StudentComputer computer = station.gameObject.AddComponent<StudentComputer>();
+            computer.Initialize(computers.Count + 1);
+            computers.Add(computer);
+            bool island = station.parent.name == "Центральный стол";
+            RectTransform screen = new GameObject("Рабочий экран", typeof(RectTransform), typeof(Canvas)).GetComponent<RectTransform>();
+            screen.SetParent(station, false);
+            screen.sizeDelta = new Vector2(640, 340);
+            screen.localScale = Vector3.one * 0.00094f;
+            screen.localPosition = island ? new Vector3(-0.545f, 1.1f, 0) : new Vector3(0, 1.1f, 1.035f);
+            screen.localRotation = island ? Quaternion.Euler(0, 90, 0) : Quaternion.identity;
+            screen.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            computer.Observe(new StudentScreenView(screen, screenFont, Vector2.zero, new Vector2(640, 340), false));
+        }
+        students = computers.ToArray();
         return layout;
     }
 

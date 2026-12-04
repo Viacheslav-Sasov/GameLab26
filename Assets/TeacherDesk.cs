@@ -61,7 +61,9 @@ public sealed class TeacherDesk : MonoBehaviour
         buttonOff = powerButton.sharedMaterial;
         wallpaper = LoadLockWallpaper();
         computerInterface.Initialize(wallpaper);
-        classroomFurniture = TeacherDeskRoom.BuildClassroom(classroomRoot, deskWood, deskMetal, monitorCase, chairMaterial, columnMaterial);
+        classroomFurniture = TeacherDeskRoom.BuildClassroom(classroomRoot, deskWood, deskMetal, monitorCase, chairMaterial, columnMaterial,
+            computerInterface.ScreenFont, out StudentComputer[] students);
+        computerInterface.ConnectStudents(students);
         powerGlow = CreatePowerGlow();
         toggleFocusAction = new InputAction("Переключить вид моноблока", InputActionType.Button, "<Keyboard>/escape");
         toggleFocusAction.performed += ToggleMonitorFocus;

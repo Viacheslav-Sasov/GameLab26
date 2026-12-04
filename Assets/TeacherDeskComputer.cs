@@ -27,6 +27,29 @@ public sealed class TeacherDeskComputer : MonoBehaviour
     private bool browserVisible;
     private float signInHighlight;
     private int selectedSection;
+    private Image veyonTask;
+    private VeyonMonitor veyon;
+    private ClassroomJournal journal;
+    public Font ScreenFont => browserTask.GetComponentInChildren<Text>(true) != null
+        ? browserTask.GetComponentInChildren<Text>(true).font : GetComponentInChildren<Text>(true).font;
+
+    internal void ConnectStudents(StudentComputer[] students)
+    {
+        veyonTask = ComputerUI.Panel(desktop.transform, "Открыть Veyon", new Vector2(600, 458), new Vector2(162, 38), Slate);
+        Text label = ComputerUI.Label(veyonTask.transform, ScreenFont, "Veyon", new Vector2(8, 4), new Vector2(146, 30), 18, Color.white);
+        label.alignment = TextAnchor.MiddleCenter;
+        string[] names = new string[students.Length];
+        bool[] present = new bool[students.Length];
+        for (int i = 0; i < students.Length; i++)
+        {
+            names[i] = students[i].StudentName;
+            present[i] = students[i].IsPresent;
+        }
+        ClassroomSession session = new ClassroomSession(names, present);
+        for (int i = 0; i < students.Length; i++) students[i].Record = session.Students[i];
+        journal = new ClassroomJournal(sectionPages, ScreenFont, session);
+        veyon = new VeyonMonitor(desktop.transform, ScreenFont, students, session);
+    }
 
     internal void Initialize(Texture lockWallpaper)
     {
@@ -49,6 +72,7 @@ public sealed class TeacherDeskComputer : MonoBehaviour
     {
         if (!powered)
         {
+            if (ready) veyon?.Reset();
             signedIn = false;
             browserVisible = false;
             signInHighlight = 0f;
@@ -92,6 +116,22 @@ public sealed class TeacherDeskComputer : MonoBehaviour
         }
 
         bool overTask = Contains(browserTask, point);
+        bool overVeyon = veyonTask != null && Contains(veyonTask, point);
+        if (veyonTask != null) veyonTask.color = overVeyon ? Muted : Slate;
+        if (pressed && overVeyon)
+        {
+            browserVisible = false;
+            veyon.SetVisible(!veyon.Visible);
+            RefreshScreen();
+            return;
+        }
+        if (pressed && overTask && veyon != null && veyon.Visible)
+            veyon.SetVisible(false);
+        if (veyon != null && veyon.Visible)
+        {
+            if (!float.IsInfinity(point.x)) veyon.HandlePointer(surface.TransformPoint(point), pressed);
+            return;
+        }
         bool overMinimize = browserVisible && Contains(minimizeButton, point);
         bool overClose = browserVisible && Contains(closeButton, point);
         browserTask.color = overTask ? Muted : Slate;
@@ -103,25 +143,31 @@ public sealed class TeacherDeskComputer : MonoBehaviour
         if (overTask || overMinimize || overClose)
         {
             browserVisible = overTask && !browserVisible;
+            if (browserVisible) journal?.Refresh();
             RefreshScreen();
             return;
         }
 
         if (browserVisible)
         {
+            bool changedSection = false;
             for (int i = 0; i < sectionButtons.Length; i++)
             {
                 if (Contains(sectionButtons[i], point))
                 {
                     SelectSection(i);
+                    changedSection = true;
                     break;
                 }
             }
+            if (!changedSection && !float.IsInfinity(point.x))
+                journal?.HandlePointer(selectedSection, surface.TransformPoint(point));
         }
     }
 
     private void SelectSection(int index)
     {
+        journal?.Refresh();
         selectedSection = index;
         for (int i = 0; i < sectionPages.Length; i++)
         {
