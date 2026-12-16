@@ -13,6 +13,9 @@ internal sealed class ClassroomJournal
     private readonly Image check;
     private readonly Image previous;
     private readonly Image next;
+    private readonly Image nextLab;
+    private readonly Text nextLabLabel;
+    private readonly Text variantHeading;
     private readonly RectTransform snapshotPanel;
     private readonly StudentScreenView snapshotScreen;
     private readonly Text snapshotCaption;
@@ -31,7 +34,8 @@ internal sealed class ClassroomJournal
         for (int i = 0; i < panels.Length; i++)
         {
             panels[i] = ComputerUI.Panel(pages[i].transform, headings[i], new Vector2(36, 184), new Vector2(884, 250), new Color32(242, 247, 245, 255)).rectTransform;
-            ComputerUI.Label(panels[i], font, headings[i], new Vector2(12, 8), new Vector2(580, 28), 20, Ink);
+            Text heading = ComputerUI.Label(panels[i], font, headings[i], new Vector2(12, 8), new Vector2(580, 28), 20, Ink);
+            if (i == 1) variantHeading = heading;
             notices[i] = ComputerUI.Label(panels[i], font, "", new Vector2(12, 225), new Vector2(860, 23), 13, Ink);
         }
         previous = Button(panels[0], font, "←", new Vector2(748, 6), new Vector2(54, 30));
@@ -49,6 +53,8 @@ internal sealed class ClassroomJournal
         snapshotScreen.Root.localScale = Vector3.one * 0.62f;
         snapshotPanel.gameObject.SetActive(false);
         check = Button(panels[2], font, "Проверить журнал", new Vector2(648, 6), new Vector2(220, 30));
+        nextLab = Button(panels[1], font, "Начать лабораторную", new Vector2(648, 6), new Vector2(220, 30));
+        nextLabLabel = nextLab.GetComponentInChildren<Text>();
         for (int i = 0; i < session.Students.Length; i++)
         {
             Vector2 position = new Vector2(12 + (i / 7) * 430, 44 + (i % 7) * 25);
@@ -69,6 +75,7 @@ internal sealed class ClassroomJournal
 
     public void HandlePointer(int section, Vector3 point)
     {
+        if (section == 1 && Contains(nextLab.rectTransform, point)) session.StartNextLab();
         if (section == 2)
         {
             if (Contains(check.rectTransform, point)) session.CheckAttendance();
@@ -112,6 +119,9 @@ internal sealed class ClassroomJournal
             variantLabels[i].text = $"{student.Name}  ·  вариант {student.Variant}  ·  доп.: {student.ExtraVariants}";
         }
         foreach (Text notice in notices) notice.text = session.Notice;
+        variantHeading.text = $"Лабораторная № {session.Lab} · Таблица вариантов";
+        nextLabLabel.text = session.HasNextLab ? $"Начать лабораторную № {session.Lab + 1}" : "Все лабораторные начаты";
+        nextLab.color = session.HasNextLab ? new Color32(214, 232, 225, 255) : new Color32(205, 212, 210, 255);
         for (int i = 0; i < boardLabels.Length; i++)
         {
             int index = ReportIndex(i);

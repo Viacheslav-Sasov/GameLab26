@@ -23,6 +23,9 @@ public sealed class StudentComputer : MonoBehaviour
     public string ComputerName => $"ПК-{Number:00} · {StudentName}";
     public string Application => Applications[Activity];
     public string ActivityName => Activities[Activity];
+    private int LabNumber => Record?.Lab ?? 1;
+    private string LabTask => LabTasks[Mathf.Clamp(LabNumber - 1, 0, LabTasks.Length - 1)];
+    private static readonly string[] LabTasks = { "Обработка массива", "Строки и файлы", "Классы и объекты", "Коллекции", "Итоговая работа" };
     private static readonly string[] Names = { "Иванов", "Петрова", "Смирнов", "Соколова", "Кузнецов", "Попова", "Волков", "Морозова", "Лебедев", "Новикова", "Орлов", "Фёдорова", "Зайцев" };
     private readonly List<StudentScreenView> views = new();
     private System.Random random;
@@ -79,11 +82,11 @@ public sealed class StudentComputer : MonoBehaviour
         int step = Mathf.Clamp((int)(Progress * 5f), 0, 4);
         switch (Activity)
         {
-            case 0: return "Лабораторная № 1\n// Обработка массива\nint[] values = { 4, 8, 2, 9 };\n" + new[] { "// Читаю условие…", "int sum = 0;", "foreach (int value in values)", "    sum += value;", "Console.WriteLine(sum);\n> Сборка успешна" }[step];
-            case 1: return "ТРПО · Лабораторная № 1\n\nПорядок выполнения\n1. Изучите условие задачи.\n2. Реализуйте алгоритм.\n3. Проверьте результат.\n\nСтраница " + (step + 1) + " / 5";
-            case 2: return "ОТЧЁТ\nЛабораторная работа № 1\n\nЦель: изучить обработку массивов.\nХод работы:\n" + new[] { "Создан проект.", "Создан проект. Описаны данные.", "Реализован алгоритм.", "Добавлены результаты проверки.", "Вывод: алгоритм работает верно." }[step];
-            case 3: return "ТРПО / Задания / Лабораторная № 1\n\nВложение: lab1.zip\nВложение: Отчёт.pdf\n\n" + (step < 3 ? "Загрузка работы…" : "Работа отправлена на проверку");
-            case 4: return $"Группа · Варианты заданий\n\nСтудент          Вариант\n{StudentName}          {Record?.Variant ?? Number}\n\nЛабораторная № 1\nЗадание: обработка массива";
+            case 0: return $"Лабораторная № {LabNumber}\n// {LabTask}\nint[] values = {{ 4, 8, 2, 9 }};\n" + new[] { "// Читаю условие…", "int sum = 0;", "foreach (int value in values)", "    sum += value;", "Console.WriteLine(sum);\n> Сборка успешна" }[step];
+            case 1: return $"ТРПО · Лабораторная № {LabNumber}\n\nПорядок выполнения\n1. Изучите условие задачи.\n2. Реализуйте алгоритм.\n3. Проверьте результат.\n\nСтраница " + (step + 1) + " / 5";
+            case 2: return $"ОТЧЁТ\nЛабораторная работа № {LabNumber}\n\nЦель: изучить тему «{LabTask}».\nХод работы:\n" + new[] { "Создан проект.", "Создан проект. Описаны данные.", "Реализован алгоритм.", "Добавлены результаты проверки.", "Вывод: алгоритм работает верно." }[step];
+            case 3: return $"ТРПО / Задания / Лабораторная № {LabNumber}\n\nВложение: lab{LabNumber}.zip\nВложение: Отчёт.pdf\n\n" + (step < 3 ? "Загрузка работы…" : "Работа отправлена на проверку");
+            case 4: return $"Группа · Варианты заданий\n\nСтудент          Вариант\n{StudentName}          {Record?.Variant ?? Number}\n\nЛабораторная № {LabNumber}\nЗадание: {LabTask}";
             case 5: return "Вы: Напиши лабораторную за меня.\n\nИИ: Вот готовое решение:\nint sum = values.Sum();\nConsole.WriteLine(sum);\n\n" + (step > 2 ? "Вы: Добавь ещё и отчёт." : "ИИ печатает…");
             case 6: return "Входящие (3)\n\nТема: Лаба готова!\nОт: одногруппник\n\nДержи мой вариант, поменяй имя.\nВложение: solution.zip\n\n" + (step > 2 ? "Вложение скачано" : "Чтение письма…");
             case 7: return "// Готовое решение\nusing System.Linq;\n\nstatic void Main()\n{\n    var result = Solve(input);\n    Console.WriteLine(result);\n}\n\n> Вставлено 148 строк";
