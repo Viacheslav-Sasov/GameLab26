@@ -33,6 +33,18 @@ public sealed class TeacherDeskComputer : MonoBehaviour
     public Font ScreenFont => browserTask.GetComponentInChildren<Text>(true) != null
         ? browserTask.GetComponentInChildren<Text>(true).font : GetComponentInChildren<Text>(true).font;
 
+    internal bool Typing => veyon != null && veyon.Typing;
+
+    internal void Tick()
+    {
+        veyon?.Tick();
+    }
+
+    internal void CancelTyping()
+    {
+        veyon?.CancelNote();
+    }
+
     internal void ConnectStudents(StudentComputer[] students)
     {
         veyonTask = ComputerUI.Panel(desktop.transform, "Открыть Veyon", new Vector2(600, 458), new Vector2(162, 38), Slate);

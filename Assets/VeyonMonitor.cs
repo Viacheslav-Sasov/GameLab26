@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 // An in-game Veyon window. Input is routed by the desk's existing ray pointer.
@@ -16,6 +17,12 @@ internal sealed class VeyonMonitor
     private readonly Text notes;
     private readonly Image capture;
     private readonly Image report;
+    private readonly Image noteButton;
+    private readonly Text noteButtonLabel;
+    private readonly RectTransform notePanel;
+    private readonly Text noteField;
+    private readonly Image noteSend;
+    private readonly Image noteCancel;
     private readonly ClassroomSession session;
     private readonly ClassroomSession.Evidence[] evidence;
     private StudentScreenView enlarged;
@@ -23,7 +30,11 @@ internal sealed class VeyonMonitor
     private readonly Image viewSnapshot;
     private readonly Text snapshotButtonLabel;
     private int selected = -1;
+    private string draft = "";
+    private bool noteOpen;
+    private Keyboard typedOn;
     public bool Visible => root.gameObject.activeSelf;
+    public bool Typing => noteOpen;
 
     public VeyonMonitor(Transform desktop, Font font, StudentComputer[] students, ClassroomSession session)
     {
@@ -51,10 +62,23 @@ internal sealed class VeyonMonitor
         back = Button(detail, "← Все компьютеры", new Vector2(624, 0), new Vector2(248, 34));
         capture = Button(detail, "Зафиксировать экран", new Vector2(624, 44), new Vector2(248, 34));
         report = Button(detail, "Оформить замечание", new Vector2(624, 88), new Vector2(248, 34));
-        viewSnapshot = Button(detail, "Открыть снимок", new Vector2(624, 132), new Vector2(248, 34));
+        noteButton = Button(detail, "Написать замечание", new Vector2(624, 132), new Vector2(248, 34));
+        noteButtonLabel = noteButton.GetComponentInChildren<Text>();
+        viewSnapshot = Button(detail, "Открыть снимок", new Vector2(624, 176), new Vector2(248, 34));
         snapshotButtonLabel = viewSnapshot.GetComponentInChildren<Text>();
-        notes = ComputerUI.Label(detail, font, "", new Vector2(630, 178), new Vector2(242, 146), 14, new Color32(35, 64, 88, 255));
+        notes = ComputerUI.Label(detail, font, "", new Vector2(630, 220), new Vector2(242, 104), 14, new Color32(35, 64, 88, 255));
         savedScreen = new StudentScreenView(detail, font, Vector2.zero, new Vector2(608, 326), false);
+
+        notePanel = ComputerUI.Panel(detail, "Замечание словами", Vector2.zero, new Vector2(608, 326), new Color32(20, 28, 40, 245)).rectTransform;
+        ComputerUI.Label(notePanel, font, "Замечание на экран ученика", new Vector2(18, 12), new Vector2(560, 28), 20, Color.white);
+        Image notePaper = ComputerUI.Panel(notePanel, "Рамка замечания", new Vector2(14, 48), new Vector2(580, 206), new Color32(186, 106, 44, 255));
+        ComputerUI.Panel(notePaper.transform, "Бумага", new Vector2(2, 2), new Vector2(576, 202), new Color32(255, 247, 231, 255));
+        noteField = ComputerUI.Label(notePaper.transform, font, "", new Vector2(10, 8), new Vector2(556, 186), 17, new Color32(62, 42, 24, 255));
+        ComputerUI.Label(notePanel, font, "Печатайте на клавиатуре · Enter — отправить · Backspace — стереть.\nПустое поле снимает замечание с экрана.",
+            new Vector2(18, 256), new Vector2(560, 34), 12, new Color32(164, 188, 204, 255));
+        noteSend = Button(notePanel, "Отправить ученику", new Vector2(14, 292), new Vector2(226, 28));
+        noteCancel = Button(notePanel, "Отмена", new Vector2(250, 292), new Vector2(150, 28));
+        notePanel.gameObject.SetActive(false);
         detail.gameObject.SetActive(false);
         ShowGrid();
         SetVisible(false);
@@ -70,6 +94,7 @@ internal sealed class VeyonMonitor
 
     public void SetVisible(bool value)
     {
+        if (!value) CloseNote();
         root.gameObject.SetActive(value);
         if (value) root.SetAsLastSibling();
     }
@@ -83,6 +108,12 @@ internal sealed class VeyonMonitor
     public void HandlePointer(Vector3 worldPoint, bool pressed)
     {
         if (!Visible || !pressed) return;
+        if (noteOpen)
+        {
+            if (Contains(noteSend.rectTransform, worldPoint)) SendNote();
+            else if (Contains(noteCancel.rectTransform, worldPoint)) CloseNote();
+            return;
+        }
         if (Contains(close.rectTransform, worldPoint)) { SetVisible(false); return; }
         if (selected >= 0)
         {
@@ -99,7 +130,9 @@ internal sealed class VeyonMonitor
             {
                 session.Report(evidence[selected]);
                 notes.text = session.Notice + "\n\n" + EvidenceText(selected);
+                UpdateNoteButton();
             }
+            else if (Contains(noteButton.rectTransform, worldPoint)) OpenNote();
             else if (viewSnapshot.gameObject.activeSelf && Contains(viewSnapshot.rectTransform, worldPoint))
             {
                 ShowSnapshot(!savedScreen.Root.gameObject.activeSelf);
@@ -121,8 +154,101 @@ internal sealed class VeyonMonitor
             students[i].Observe(enlarged);
             ShowSnapshot(false);
             notes.text = EvidenceText(selected);
+            UpdateNoteButton();
             break;
         }
+    }
+
+    // Characters arrive from the Input System so the teacher can type the remark in any layout.
+    public void Tick()
+    {
+        HookKeyboard();
+        Keyboard keyboard = Keyboard.current;
+        if (!noteOpen || keyboard == null) return;
+        if (keyboard.backspaceKey.wasPressedThisFrame && draft.Length > 0)
+        {
+            draft = draft.Substring(0, draft.Length - 1);
+            RefreshNoteField();
+        }
+        if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame) SendNote();
+    }
+
+    public void CancelNote()
+    {
+        if (noteOpen) CloseNote();
+    }
+
+    private void OpenNote()
+    {
+        if (selected < 0) return;
+        StudentComputer student = students[selected];
+        if (!student.IsPresent)
+        {
+            notes.text = "Рабочее место пустует. Писать замечание некому.";
+            return;
+        }
+        if (student.Record == null || !student.Record.HasRemark)
+        {
+            notes.text = "Сначала зафиксируйте нарушение и нажмите «Оформить замечание».\n\n" + EvidenceText(selected);
+            return;
+        }
+        draft = student.Record.Note ?? "";
+        noteOpen = true;
+        notePanel.gameObject.SetActive(true);
+        notePanel.SetAsLastSibling();
+        RefreshNoteField();
+    }
+
+    private void SendNote()
+    {
+        if (selected < 0) return;
+        bool written = session.WriteNote(selected, draft);
+        notes.text = session.Notice + "\n\n" + EvidenceText(selected);
+        if (written)
+        {
+            CloseNote();
+            // Show the live screen right away so the teacher sees the frame on the student's PC.
+            if (savedScreen.Root.gameObject.activeSelf) ShowSnapshot(false);
+            else if (enlarged != null) enlarged.Refresh(students[selected]);
+        }
+        UpdateNoteButton();
+    }
+
+    private void CloseNote()
+    {
+        noteOpen = false;
+        draft = "";
+        notePanel.gameObject.SetActive(false);
+    }
+
+    private void RefreshNoteField()
+    {
+        noteField.text = draft.Length == 0 ? "Введите замечание…" : draft + "|";
+        noteField.color = draft.Length == 0 ? new Color32(152, 128, 102, 255) : new Color32(62, 42, 24, 255);
+    }
+
+    private void UpdateNoteButton()
+    {
+        bool hasNote = selected >= 0 && students[selected].Record != null &&
+            !string.IsNullOrEmpty(students[selected].Record.Note);
+        noteButtonLabel.text = hasNote ? "Изменить замечание" : "Написать замечание";
+    }
+
+    private void HookKeyboard()
+    {
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == typedOn) return;
+        if (typedOn != null) typedOn.onTextInput -= OnTextInput;
+        typedOn = keyboard;
+        if (typedOn != null) typedOn.onTextInput += OnTextInput;
+    }
+
+    private void OnTextInput(char character)
+    {
+        if (!noteOpen || char.IsControl(character)) return;
+        if (draft.Length >= ClassroomSession.NoteLimit) return;
+        draft += character;
+        RefreshNoteField();
     }
 
     private void ShowSnapshot(bool visible)
@@ -139,6 +265,7 @@ internal sealed class VeyonMonitor
 
     private void ShowGrid()
     {
+        CloseNote();
         selected = -1;
         grid.gameObject.SetActive(true);
         detail.gameObject.SetActive(false);
@@ -150,10 +277,12 @@ internal sealed class VeyonMonitor
     private string EvidenceText(int index)
     {
         ClassroomSession.Evidence item = evidence[index];
-        if (item == null) return students[index].IsPresent
+        string note = students[index].Record?.Note;
+        string line = string.IsNullOrEmpty(note) ? "" : $"\n\nНа экране: «{(note.Length > 60 ? note.Substring(0, 60) + "…" : note)}»";
+        if (item == null) return (students[index].IsPresent
             ? "Зафиксируйте экран, затем оформите замечание.\n\nУчебная деятельность не считается нарушением."
-            : "Нет подключения.\nРабочее место пустует.\n\nОтметьте отсутствие в Classroom → Участники.";
-        return $"Снимок · {item.CapturedAt:0} с\n{item.ActivityName}";
+            : "Нет подключения.\nРабочее место пустует.\n\nОтметьте отсутствие в Classroom → Участники.") + line;
+        return $"Снимок · {item.CapturedAt:0} с\n{item.ActivityName}" + line;
     }
 
     private static bool Contains(RectTransform rect, Vector3 point) => rect.rect.Contains(rect.InverseTransformPoint(point));

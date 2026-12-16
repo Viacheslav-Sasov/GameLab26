@@ -88,7 +88,9 @@ public sealed class TeacherDesk : MonoBehaviour
         if (wasBooting && powered && !booting)
             focusOnMonitor = true;
 
-        if (!focusOnMonitor && keyboard != null)
+        computerInterface.Tick();
+
+        if (!focusOnMonitor && keyboard != null && !computerInterface.Typing)
         {
             float step = 90f * Time.unscaledDeltaTime;
             yaw += ((keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0)) * step;
@@ -166,6 +168,11 @@ public sealed class TeacherDesk : MonoBehaviour
 
     private void ToggleMonitorFocus(InputAction.CallbackContext _)
     {
+        if (computerInterface.Typing)
+        {
+            computerInterface.CancelTyping();
+            return;
+        }
         if (powered && Time.unscaledTime >= bootEnds && !wasBooting)
             focusOnMonitor = !focusOnMonitor;
     }
@@ -191,8 +198,10 @@ public sealed class TeacherDesk : MonoBehaviour
         Panel(new Rect(27f, 30f, 7f, 7f), powered ? new Color32(92, 226, 204, 255) : new Color32(165, 177, 184, 255));
         GUI.Label(new Rect(42f, 16f, statusWidth - 26f, 34f), status, badgeStyle);
 
-        string controls = focusOnMonitor ? "Esc — отойти от монитора" : "WASD — обзор   ·   ЛКМ — действие";
-        if (powered && !wasBooting && !focusOnMonitor)
+        string controls = computerInterface.Typing
+            ? "Печатайте замечание   ·   Enter — отправить   ·   Esc — отмена"
+            : focusOnMonitor ? "Esc — отойти от монитора" : "WASD — обзор   ·   ЛКМ — действие";
+        if (powered && !wasBooting && !focusOnMonitor && !computerInterface.Typing)
             controls += "   ·   Esc — к монитору";
         float controlsWidth = textStyle.CalcSize(new GUIContent(controls)).x + 24f;
         Rect controlsRect = new((Screen.width - controlsWidth) * 0.5f, Screen.height - 46f, controlsWidth, 30f);

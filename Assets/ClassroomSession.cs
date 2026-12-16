@@ -5,6 +5,7 @@ using System.Collections.Generic;
 internal sealed class ClassroomSession
 {
     internal const int LabCount = 5;
+    internal const int NoteLimit = 120;
     internal enum Attendance { Unchecked, Present, Absent }
     internal sealed class Student
     {
@@ -16,6 +17,8 @@ internal sealed class ClassroomSession
         public int Variant;
         public int Lab;
         public bool PhoneOnDesk;
+        public bool HasRemark;
+        public string Note;
         public Student(string name, bool present, int variant)
         { Name = name; IsPresent = present; BaseVariant = Variant = variant; Lab = 1; }
     }
@@ -130,9 +133,31 @@ internal sealed class ClassroomSession
         item.Reported = true;
         reports.Add(item);
         Student student = Students[item.StudentIndex];
+        student.HasRemark = true;
         student.ExtraVariants++;
         student.Variant += Students.Length;
         Notice = $"{student.Name}: замечание оформлено, назначен вариант {student.Variant}.";
+        return true;
+    }
+    // The written remark is attached to one student and is shown only on that student's screen.
+    public bool WriteNote(int index, string text)
+    {
+        if (index < 0 || index >= Students.Length) return false;
+        Student student = Students[index];
+        if (!student.IsPresent)
+        { Notice = "Рабочее место пустует. Писать замечание некому."; return false; }
+        if (!student.HasRemark)
+        { Notice = "Сначала оформите замечание, затем напишите его словами."; return false; }
+        string trimmed = (text ?? string.Empty).Trim();
+        if (trimmed.Length > NoteLimit) trimmed = trimmed.Substring(0, NoteLimit);
+        if (trimmed.Length == 0)
+        {
+            student.Note = null;
+            Notice = $"{student.Name}: замечание снято с экрана.";
+            return true;
+        }
+        student.Note = trimmed;
+        Notice = $"{student.Name}: замечание выведено на экран ученика.";
         return true;
     }
 }

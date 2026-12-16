@@ -101,22 +101,40 @@ public sealed class StudentComputer : MonoBehaviour
 internal sealed class StudentScreenView
 {
     public RectTransform Root { get; }
+    private readonly bool compact;
     private readonly Text title;
     private readonly Text content;
     private readonly Text status;
     private readonly Image progress;
+    private readonly Image noteFrame;
+    private readonly Text noteTitle;
+    private readonly Text noteBody;
     public StudentScreenView(Transform parent, Font font, Vector2 position, Vector2 size, bool compact)
     {
+        this.compact = compact;
         Root = ComputerUI.Panel(parent, "Экран ученика", position, size, new Color32(22, 30, 43, 255)).rectTransform;
         title = ComputerUI.Label(Root, font, "", new Vector2(8, 4), new Vector2(size.x - 16, 24), compact ? 12 : 18, Color.white);
         content = ComputerUI.Label(Root, font, "", new Vector2(10, 32), new Vector2(size.x - 20, size.y - 64), compact ? 10 : 17, new Color32(191, 218, 229, 255));
         status = ComputerUI.Label(Root, font, "", new Vector2(8, size.y - 27), new Vector2(size.x - 16, 22), compact ? 10 : 14, new Color32(119, 218, 188, 255));
         progress = ComputerUI.Panel(Root, "Ход занятия", new Vector2(0, size.y - 3), new Vector2(size.x, 3), new Color32(86, 188, 164, 255));
+
+        // The written remark lives in a frame on this single screen only.
+        Vector2 framePosition = compact ? new Vector2(4, size.y - 56) : new Vector2(10, 58);
+        Vector2 frameSize = compact ? new Vector2(size.x - 8, 22) : new Vector2(size.x - 20, size.y - 128);
+        noteFrame = ComputerUI.Panel(Root, "Замечание преподавателя", framePosition, frameSize, new Color32(186, 106, 44, 255));
+        RectTransform paper = ComputerUI.Panel(noteFrame.transform, "Текст замечания", new Vector2(2, 2),
+            frameSize - new Vector2(4, 4), new Color32(255, 247, 231, 255)).rectTransform;
+        noteTitle = ComputerUI.Label(paper, font, "Замечание преподавателя", new Vector2(6, compact ? 2 : 4),
+            new Vector2(frameSize.x - 16, compact ? 16 : 24), compact ? 9 : 15, new Color32(158, 82, 28, 255));
+        noteBody = ComputerUI.Label(paper, font, "", new Vector2(6, compact ? 18 : 30),
+            new Vector2(frameSize.x - 16, frameSize.y - (compact ? 22 : 40)), compact ? 9 : 16, new Color32(62, 42, 24, 255));
+        noteFrame.gameObject.SetActive(false);
     }
     public void Refresh(StudentComputer state)
     {
         Draw(state.IsPresent ? state.Application : "Нет подключения", state.Content(),
-            state.IsPresent ? state.ActivityName : "Рабочее место пустует", state.IsPresent ? state.Progress : 0f);
+            state.IsPresent ? state.ActivityName : "Рабочее место пустует", state.IsPresent ? state.Progress : 0f,
+            state.IsPresent ? state.Record?.Note : null);
     }
 
     public void ShowEvidence(ClassroomSession.Evidence snapshot)
@@ -124,12 +142,24 @@ internal sealed class StudentScreenView
         Draw(snapshot.Application, snapshot.Content, snapshot.ActivityName, snapshot.Progress);
     }
 
-    private void Draw(string application, string body, string activity, float completion)
+    private void Draw(string application, string body, string activity, float completion, string note = null)
     {
         title.text = application;
         content.text = body;
         status.text = activity;
         progress.rectTransform.sizeDelta = new Vector2(Root.sizeDelta.x * completion, 3);
+        ShowNote(note);
+    }
+
+    private void ShowNote(string note)
+    {
+        bool visible = !string.IsNullOrEmpty(note);
+        noteFrame.gameObject.SetActive(visible);
+        if (!visible) return;
+        noteBody.gameObject.SetActive(!compact);
+        noteBody.text = compact ? "" : note;
+        noteFrame.rectTransform.SetAsLastSibling();
+        progress.rectTransform.SetAsLastSibling();
     }
 }
 

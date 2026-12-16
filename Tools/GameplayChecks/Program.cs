@@ -78,6 +78,21 @@ internal static class Program
         Check(!labs.StartNextLab() && labs.Lab == 5, "There is no sixth lab");
         Check(labs.Notice.Contains("5"), "The lab limit is explained");
 
-        Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, duplicates, five labs, phones).");
+        // The written remark appears only on the screen of the student it belongs to.
+        var written = Session();
+        Check(!written.WriteNote(0, "Уберите телефон"), "A remark must be issued before the words are written");
+        var noteIncident = written.Capture(0, 5, 8, "Онлайн-игра", "SNAKE", 3, "Snake Online", 0.4f);
+        Check(written.Report(noteIncident), "The incident is issued before the note");
+        Check(written.WriteNote(0, "  Уберите телефон со стола.  "), "The teacher can write a remark in words");
+        Check(written.Students[0].Note == "Уберите телефон со стола.", "The written remark is trimmed");
+        Check(written.Students[1].Note == null && written.Students[2].Note == null, "Other students do not get the remark");
+        Check(written.WriteNote(0, new string('а', 200)), "A long remark is accepted");
+        Check(written.Students[0].Note.Length == ClassroomSession.NoteLimit, "A long remark is trimmed to the limit");
+        Check(!written.WriteNote(1, "Телефон"), "An empty workplace has no screen to write on");
+        Check(written.WriteNote(0, ""), "An empty remark clears the screen");
+        Check(written.Students[0].Note == null, "The cleared remark disappears");
+        Check(written.Students[0].ExtraVariants == 1, "The written remark is not another penalty");
+
+        Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, duplicates, five labs, phones, written remarks).");
     }
 }
