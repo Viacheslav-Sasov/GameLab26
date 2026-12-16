@@ -4,16 +4,19 @@ using System.Collections.Generic;
 // Session rules are independent of Unity so evidence and penalties can be checked in isolation.
 internal sealed class ClassroomSession
 {
+    internal const int LabCount = 5;
     internal enum Attendance { Unchecked, Present, Absent }
     internal sealed class Student
     {
         public readonly string Name;
         public readonly bool IsPresent;
+        public readonly int BaseVariant;
         public Attendance Mark;
         public int ExtraVariants;
         public int Variant;
+        public int Lab;
         public Student(string name, bool present, int variant)
-        { Name = name; IsPresent = present; Variant = variant; }
+        { Name = name; IsPresent = present; BaseVariant = Variant = variant; Lab = 1; }
     }
     internal sealed class Evidence
     {
@@ -42,6 +45,8 @@ internal sealed class ClassroomSession
     private readonly List<Evidence> evidence = new();
     private readonly List<Evidence> reports = new();
     public IReadOnlyList<Evidence> Reports => reports;
+    public int Lab { get; private set; } = 1;
+    public bool HasNextLab => Lab < LabCount;
     public string Notice { get; private set; } = "Отметьте присутствующих во вкладке «Участники».";
     public ClassroomSession(string[] names, bool[] present)
     {
@@ -53,6 +58,24 @@ internal sealed class ClassroomSession
     {
         Students[index].Mark = (Attendance)(((int)Students[index].Mark + 1) % 3);
         Notice = "Отметки изменены. Нажмите «Проверить журнал».";
+    }
+    // Each of the five labs has its own variant table; the board keeps earlier reports.
+    public bool StartNextLab()
+    {
+        if (!HasNextLab)
+        {
+            Notice = $"Все {LabCount} лабораторных уже начаты.";
+            return false;
+        }
+        Lab++;
+        foreach (Student student in Students)
+        {
+            student.Lab = Lab;
+            student.Variant = student.BaseVariant;
+            student.ExtraVariants = 0;
+        }
+        Notice = $"Начата лабораторная № {Lab}. Варианты обновлены.";
+        return true;
     }
     public void CheckAttendance()
     {

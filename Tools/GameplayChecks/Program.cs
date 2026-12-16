@@ -56,6 +56,21 @@ internal static class Program
             Check(session.Report(item), "Every suspicious activity from README must be supported");
         }
         Check(session.Students[2].ExtraVariants == 6, "Penalties belong to the selected student");
-        Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, duplicates).");
+
+        // Five labs: each lab keeps its own variant table, earlier reports stay on the board.
+        var labs = Session();
+        Check(labs.Lab == 1 && labs.Students[0].Lab == 1, "A session starts with the first lab");
+        Check(labs.StartNextLab() && labs.Lab == 2, "The teacher can start the second lab");
+        var labIncident = labs.Capture(0, 1, 9, "Рисование", "Котик", 5);
+        Check(labs.Report(labIncident), "Incidents are reported during any lab");
+        Check(labs.Students[0].Variant == 4 && labs.Students[0].ExtraVariants == 1, "Penalties apply to the current lab");
+        Check(labs.StartNextLab() && labs.Lab == 3, "The third lab can start");
+        Check(labs.Students[0].Variant == 1 && labs.Students[0].ExtraVariants == 0, "A new lab resets its variant table");
+        Check(labs.Students[0].Lab == 3 && labs.Reports.Count == 1, "Students follow the lab and the board keeps history");
+        Check(labs.StartNextLab() && labs.StartNextLab() && labs.Lab == 5, "All five labs are available");
+        Check(!labs.StartNextLab() && labs.Lab == 5, "There is no sixth lab");
+        Check(labs.Notice.Contains("5"), "The lab limit is explained");
+
+        Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, duplicates, five labs).");
     }
 }
