@@ -24,12 +24,16 @@ internal sealed class StudentAvatar : MonoBehaviour
     private static readonly Dictionary<Color, Material> paints = new();
     private static Mesh cube, sphere, capsule;
     private static readonly Vector3 TorsoHome = new(0f, 0.5f, 0.02f);
+    private static readonly Color32 Ink = new(32, 30, 34, 255);
+    private static readonly Color32 Mouth = new(150, 92, 84, 255);
 
     private StudentComputer computer;
     private Transform torso;
     private Transform head;
     private Transform leftArm;
     private Transform rightArm;
+    private Transform leftForearm;
+    private Transform rightForearm;
     private float phase;
 
     public static void Build(Transform station, StudentComputer student, float x, float yaw)
@@ -75,20 +79,35 @@ internal sealed class StudentAvatar : MonoBehaviour
         head.SetParent(torso, false);
         head.localPosition = new Vector3(0f, 0.42f, 0.01f);
         Part(head, "Лицо", ball, new Vector3(0f, 0.09f, 0f), new Vector3(0.2f, 0.22f, 0.2f), skin);
-        Part(head, "Волосы", ball, new Vector3(0f, 0.15f, -0.015f), new Vector3(0.21f, 0.13f, 0.21f), hair);
+        Part(head, "Волосы", ball, new Vector3(0f, 0.16f, -0.005f), new Vector3(0.21f, 0.12f, 0.21f), hair);
+        Part(head, "Глаз", ball, new Vector3(-0.05f, 0.11f, 0.095f), new Vector3(0.028f, 0.03f, 0.028f), Ink);
+        Part(head, "Глаз", ball, new Vector3(0.05f, 0.11f, 0.095f), new Vector3(0.028f, 0.03f, 0.028f), Ink);
+        Part(head, "Рот", box, new Vector3(0f, 0.035f, 0.095f), new Vector3(0.06f, 0.012f, 0.012f), Mouth);
 
-        leftArm = Arm("Левая рука", -1f, pill, ball, shirt, skin);
-        rightArm = Arm("Правая рука", 1f, pill, ball, shirt, skin);
+        // Длинные волосы у половины группы.
+        if (computer.Number % 2 == 0)
+        {
+            Part(head, "Причёска", ball, new Vector3(0f, -0.01f, -0.075f), new Vector3(0.19f, 0.24f, 0.12f), hair);
+            Part(head, "Хвост", ball, new Vector3(0f, -0.06f, -0.13f), new Vector3(0.07f, 0.12f, 0.07f), hair);
+        }
+
+        leftArm = Arm("Левая рука", -1f, pill, ball, shirt, skin, out leftForearm);
+        rightArm = Arm("Правая рука", 1f, pill, ball, shirt, skin, out rightForearm);
     }
 
-    private Transform Arm(string name, float side, Mesh pill, Mesh ball, Color sleeve, Color skin)
+    private Transform Arm(string name, float side, Mesh pill, Mesh ball, Color sleeve, Color skin, out Transform forearm)
     {
-        Transform pivot = new GameObject(name).transform;
-        pivot.SetParent(torso, false);
-        pivot.localPosition = new Vector3(side * 0.22f, 0.34f, 0.02f);
-        Part(pivot, "Плечо", pill, new Vector3(0f, -0.17f, 0f), new Vector3(0.1f, 0.18f, 0.1f), sleeve);
-        Part(pivot, "Кисть", ball, new Vector3(0f, -0.35f, 0f), new Vector3(0.09f, 0.09f, 0.09f), skin);
-        return pivot;
+        Transform upper = new GameObject(name).transform;
+        upper.SetParent(torso, false);
+        upper.localPosition = new Vector3(side * 0.22f, 0.34f, 0.02f);
+        Part(upper, "Плечо", pill, new Vector3(0f, -0.11f, 0f), new Vector3(0.1f, 0.12f, 0.1f), sleeve);
+
+        forearm = new GameObject(name + " · предплечье").transform;
+        forearm.SetParent(upper, false);
+        forearm.localPosition = new Vector3(0f, -0.22f, 0f);
+        Part(forearm, "Предплечье", pill, new Vector3(0f, -0.1f, 0f), new Vector3(0.09f, 0.11f, 0.09f), skin);
+        Part(forearm, "Кисть", ball, new Vector3(0f, -0.21f, 0f), new Vector3(0.085f, 0.08f, 0.09f), skin);
+        return upper;
     }
 
     private void Update()
@@ -113,12 +132,17 @@ internal sealed class StudentAvatar : MonoBehaviour
         float tilt = reading ? 16f : typing ? 7f : resting ? -3f : 0f;
         head.localRotation = Quaternion.Slerp(head.localRotation, Quaternion.Euler(tilt, look, 0f), blend);
 
-        float arm = submitting ? -70f : resting ? -12f : reading ? -62f : typing ? -78f : -55f;
-        float swing = typing ? Mathf.Sin(t * (activity == 8 ? 14f : 9f)) * (activity == 8 ? 12f : 5f) : 0f;
-        float wave = submitting ? Mathf.Sin(t * 5f) * 8f : 0f;
-        leftArm.localRotation = Quaternion.Slerp(leftArm.localRotation, Quaternion.Euler(arm + swing * 0.4f, 0f, 5f), blend);
+        float shoulder = submitting ? -70f : resting ? -10f : reading ? -55f : typing ? -70f : -50f;
+        float elbow = submitting ? -35f : resting ? -10f : reading ? -35f : typing ? -20f : -30f;
+        float swing = typing ? Mathf.Sin(t * (activity == 8 ? 14f : 9f)) * (activity == 8 ? 10f : 4f) : 0f;
+        float wave = submitting ? Mathf.Sin(t * 5f) * 10f : 0f;
+
+        leftArm.localRotation = Quaternion.Slerp(leftArm.localRotation, Quaternion.Euler(shoulder + swing * 0.4f, 0f, 6f), blend);
+        leftForearm.localRotation = Quaternion.Slerp(leftForearm.localRotation, Quaternion.Euler(elbow, 0f, 3f), blend);
         rightArm.localRotation = Quaternion.Slerp(rightArm.localRotation,
-            Quaternion.Euler((submitting ? -160f : arm) - swing, 0f, -5f + wave), blend);
+            Quaternion.Euler((submitting ? -145f : shoulder) - swing, 0f, -6f + wave), blend);
+        rightForearm.localRotation = Quaternion.Slerp(rightForearm.localRotation,
+            Quaternion.Euler((submitting ? -10f : elbow) + swing * 0.3f, 0f, -3f + wave * 0.5f), blend);
     }
 
     private static Transform Part(Transform parent, string name, Mesh mesh, Vector3 position, Vector3 scale,
