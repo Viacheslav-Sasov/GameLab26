@@ -57,6 +57,13 @@ internal static class Program
         }
         Check(session.Students[2].ExtraVariants == 6, "Penalties belong to the selected student");
 
+        // Phones left on desks can be counted; after the check they are put away.
+        var phones = Session();
+        Check(phones.CountPhones() == 1, "Phones are counted for present students only");
+        Check(phones.Notice.Contains("Телефоны на столах: 1") && phones.Notice.Contains("Иванов"), "Phone check names the owner");
+        Check(phones.CountPhones() == 0, "Phones stay away after the check");
+        Check(phones.Notice.Contains("убраны"), "Empty phone check is reported");
+
         // Five labs: each lab keeps its own variant table, earlier reports stay on the board.
         var labs = Session();
         Check(labs.Lab == 1 && labs.Students[0].Lab == 1, "A session starts with the first lab");
@@ -71,6 +78,6 @@ internal static class Program
         Check(!labs.StartNextLab() && labs.Lab == 5, "There is no sixth lab");
         Check(labs.Notice.Contains("5"), "The lab limit is explained");
 
-        Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, duplicates, five labs).");
+        Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, duplicates, five labs, phones).");
     }
 }

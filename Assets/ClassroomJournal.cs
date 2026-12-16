@@ -11,6 +11,7 @@ internal sealed class ClassroomJournal
     private readonly RectTransform[] boardCards = new RectTransform[4];
     private readonly Text[] notices = new Text[3];
     private readonly Image check;
+    private readonly Image phones;
     private readonly Image previous;
     private readonly Image next;
     private readonly Image nextLab;
@@ -52,7 +53,8 @@ internal sealed class ClassroomJournal
         snapshotScreen = new StudentScreenView(snapshotPanel, font, new Vector2(12, 41), new Vector2(608, 326), false);
         snapshotScreen.Root.localScale = Vector3.one * 0.62f;
         snapshotPanel.gameObject.SetActive(false);
-        check = Button(panels[2], font, "Проверить журнал", new Vector2(648, 6), new Vector2(220, 30));
+        check = Button(panels[2], font, "Проверить журнал", new Vector2(424, 6), new Vector2(216, 30));
+        phones = Button(panels[2], font, "Пересчитать телефоны", new Vector2(648, 6), new Vector2(220, 30));
         nextLab = Button(panels[1], font, "Начать лабораторную", new Vector2(648, 6), new Vector2(220, 30));
         nextLabLabel = nextLab.GetComponentInChildren<Text>();
         for (int i = 0; i < session.Students.Length; i++)
@@ -79,6 +81,7 @@ internal sealed class ClassroomJournal
         if (section == 2)
         {
             if (Contains(check.rectTransform, point)) session.CheckAttendance();
+            else if (Contains(phones.rectTransform, point)) session.CountPhones();
             else for (int i = 0; i < attendanceButtons.Length; i++)
                 if (Contains(attendanceButtons[i], point)) { session.CycleAttendance(i); break; }
         }

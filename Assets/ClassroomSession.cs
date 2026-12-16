@@ -15,6 +15,7 @@ internal sealed class ClassroomSession
         public int ExtraVariants;
         public int Variant;
         public int Lab;
+        public bool PhoneOnDesk;
         public Student(string name, bool present, int variant)
         { Name = name; IsPresent = present; BaseVariant = Variant = variant; Lab = 1; }
     }
@@ -52,7 +53,8 @@ internal sealed class ClassroomSession
     {
         if (names.Length != present.Length) throw new ArgumentException("Mismatched classroom roster");
         Students = new Student[names.Length];
-        for (int i = 0; i < names.Length; i++) Students[i] = new Student(names[i], present[i], i + 1);
+        for (int i = 0; i < names.Length; i++)
+            Students[i] = new Student(names[i], present[i], i + 1) { PhoneOnDesk = present[i] && i % 3 == 0 };
     }
     public void CycleAttendance(int index)
     {
@@ -76,6 +78,23 @@ internal sealed class ClassroomSession
         }
         Notice = $"Начата лабораторная № {Lab}. Варианты обновлены.";
         return true;
+    }
+    // Students put their phones away once the teacher walks the room.
+    public int CountPhones()
+    {
+        int count = 0;
+        List<string> owners = new();
+        foreach (Student student in Students)
+        {
+            if (!student.PhoneOnDesk) continue;
+            student.PhoneOnDesk = false;
+            count++;
+            owners.Add(student.Name);
+        }
+        Notice = count == 0
+            ? "Телефоны убраны. На столах ничего лишнего."
+            : $"Телефоны на столах: {count}. Убрали: {string.Join(", ", owners)}.";
+        return count;
     }
     public void CheckAttendance()
     {
