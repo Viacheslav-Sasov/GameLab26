@@ -44,6 +44,8 @@ internal static class TeacherDeskRoom
             screen.localRotation = island ? Quaternion.Euler(0, 90, 0) : Quaternion.identity;
             screen.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             computer.Observe(new StudentScreenView(screen, screenFont, Vector2.zero, new Vector2(640, 340), false));
+            if (computer.IsPresent)
+                StudentAvatar.Build(station, computer, island ? -1.35f : 0f, island ? 90f : 0f);
         }
         students = computers.ToArray();
         return layout;
