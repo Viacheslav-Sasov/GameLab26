@@ -2,111 +2,94 @@ using UnityEngine;
 
 internal static class TeacherDeskRoom
 {
-    private const float DeskHeight = 0.76f;
+    private const float ModelScale = 0.16f;
+    private static readonly Vector3 ModelOrigin = new Vector3(0.18888f, -0.32f, 2.5392f);
+
+    private struct MonitorSpec
+    {
+        public readonly float X, Y, Z;
+        public readonly float NX, NY, NZ;
+        public readonly float Width, Height;
+        public readonly float SeatX, SeatY, SeatZ;
+
+        public MonitorSpec(float x, float y, float z, float nx, float ny, float nz, float width, float height,
+            float seatX, float seatY, float seatZ)
+        {
+            X = x; Y = y; Z = z;
+            NX = nx; NY = ny; NZ = nz;
+            Width = width; Height = height;
+            SeatX = seatX; SeatY = seatY; SeatZ = seatZ;
+        }
+    }
+
+    // Screen planes and matching student seats of the 13 student computers in the Blender
+    // classroom model (10 places along the walls + 3 places at the central table), in Blender space.
+    private static readonly MonitorSpec[] StudentMonitors =
+    {
+        new MonitorSpec(21.11f, -17.96f, 9.13f, 0f, 1f, 0f, 4.59f, 2.80f, 21.54f, -12.95f, 5.62f),
+        new MonitorSpec(-7.34f, 22.94f, 9.13f, 0f, -1f, 0f, 4.59f, 2.80f, -7.77f, 17.92f, 5.62f),
+        new MonitorSpec(1.77f, 24.59f, 9.13f, 0f, -1f, 0f, 4.59f, 2.80f, 1.34f, 19.57f, 5.62f),
+        new MonitorSpec(10.43f, 24.59f, 9.13f, 0f, -1f, 0f, 4.59f, 2.80f, 10.00f, 19.57f, 5.62f),
+        new MonitorSpec(30.38f, 6.85f, 9.13f, -1f, 0f, 0f, 4.59f, 2.80f, 25.36f, 7.28f, 5.62f),
+        new MonitorSpec(18.57f, 24.59f, 9.13f, 0f, -1f, 0f, 4.59f, 2.80f, 18.14f, 19.57f, 5.62f),
+        new MonitorSpec(30.38f, -5.52f, 9.13f, -1f, 0f, 0f, 4.59f, 2.80f, 25.36f, -5.09f, 5.62f),
+        new MonitorSpec(9.42f, -18.55f, 9.13f, 0f, 1f, 0f, 4.59f, 2.80f, 9.85f, -13.53f, 5.62f),
+        new MonitorSpec(-2.59f, -18.10f, 9.13f, 0f, 1f, 0f, 4.59f, 2.80f, -2.16f, -13.08f, 5.62f),
+        new MonitorSpec(-21.44f, -18.10f, 9.13f, 0f, 1f, 0f, 4.59f, 2.80f, -21.01f, -13.08f, 5.62f),
+        new MonitorSpec(-10.44f, 3.66f, 9.46f, 0f, 1f, 0f, 4.75f, 2.90f, -10.56f, 7.86f, 5.70f),
+        new MonitorSpec(-3.04f, 3.56f, 9.46f, 0f, 1f, 0f, 4.75f, 2.90f, -2.85f, 7.82f, 5.70f),
+        new MonitorSpec(3.43f, 3.56f, 9.46f, 0f, 1f, 0f, 4.75f, 2.90f, 3.67f, 7.86f, 5.70f)
+    };
 
     public static GameObject BuildClassroom(Transform classroom, Material wood, Material metal, Material monitor,
         Material chair, Material column, Font screenFont, out StudentComputer[] students)
     {
         GameObject layout = new("Мебель кабинета");
         layout.transform.SetParent(classroom, false);
-        Mesh cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
-
-        // Колонна у стены с окнами, между вторым и третьим окном.
-        Box(layout.transform, "Колонна", new Vector3(-4.42f, 1.6f, 0.5f), new Vector3(0.26f, 3.2f, 0.4f), column, cube);
-
-        // Четыре места вдоль стены с окнами — ученики сидят лицом к окнам.
-        foreach (float z in new[] { 6f, 3.6f, 1.5f, -1.9f })
-            StudentPlace(layout.transform, "Место ученика у окна", new Vector3(-3.2f, 0f, z), -90f, wood, metal, monitor, chair, cube);
-
-        // Два места вдоль задней стены.
-        foreach (float x in new[] { -1.2f, 1.7f })
-            StudentPlace(layout.transform, "Место ученика у задней стены", new Vector3(x, 0f, 6.6f), 0f, wood, metal, monitor, chair, cube);
-
-        // Четыре места вдоль правой стены, рядом с дверью.
-        foreach (float z in new[] { 6f, 3.6f, 1.5f, -0.6f })
-            StudentPlace(layout.transform, "Место ученика у правой стены", new Vector3(3.2f, 0f, z), 90f, wood, metal, monitor, chair, cube);
-
-        CentralIsland(layout.transform, wood, metal, monitor, chair, cube);
         var computers = new System.Collections.Generic.List<StudentComputer>();
-        // Only student stations join Veyon; the extra teacher station is excluded.
-        foreach (Transform station in layout.GetComponentsInChildren<Transform>())
+
+        for (int i = 0; i < StudentMonitors.Length; i++)
         {
-            if (!station.name.StartsWith("Место ученика")) continue;
-            StudentComputer computer = station.gameObject.AddComponent<StudentComputer>();
-            computer.Initialize(computers.Count + 1);
-            computers.Add(computer);
-            bool island = station.parent.name == "Центральный стол";
+            MonitorSpec spec = StudentMonitors[i];
+            Vector3 center = ToUnityPoint(spec.X, spec.Y, spec.Z);
+            Vector3 normal = ToUnityDirection(spec.NX, spec.NY, spec.NZ).normalized;
+
+            Transform station = new GameObject($"Место ученика {i + 1:00}").transform;
+            station.SetParent(layout.transform, false);
+            station.localPosition = center + normal * 0.006f;
+            station.localRotation = Quaternion.LookRotation(-normal, Vector3.up);
+
             RectTransform screen = new GameObject("Рабочий экран", typeof(RectTransform), typeof(Canvas)).GetComponent<RectTransform>();
             screen.SetParent(station, false);
             screen.sizeDelta = new Vector2(640, 340);
-            screen.localScale = Vector3.one * 0.00094f;
-            screen.localPosition = island ? new Vector3(-0.545f, 1.1f, 0) : new Vector3(0, 1.1f, 1.035f);
-            screen.localRotation = island ? Quaternion.Euler(0, 90, 0) : Quaternion.identity;
+            screen.localPosition = Vector3.zero;
+            screen.localRotation = Quaternion.identity;
+            screen.localScale = new Vector3(spec.Width * ModelScale / 640f, spec.Height * ModelScale / 340f, 1f);
             screen.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+
+            StudentComputer computer = station.gameObject.AddComponent<StudentComputer>();
+            computer.Initialize(computers.Count + 1);
+            computers.Add(computer);
             computer.Observe(new StudentScreenView(screen, screenFont, Vector2.zero, new Vector2(640, 340), false));
+
             if (computer.IsPresent)
-                StudentAvatar.Build(station, computer, island ? -1.35f : 0f, island ? 90f : 0f);
+            {
+                Vector3 seat = ToUnityPoint(spec.SeatX, spec.SeatY, spec.SeatZ);
+                Transform seatRoot = new GameObject($"Рабочее место ученика {i + 1:00}").transform;
+                seatRoot.SetParent(layout.transform, false);
+                seatRoot.localPosition = new Vector3(seat.x, seat.y - 0.49f, seat.z);
+                seatRoot.localRotation = Quaternion.LookRotation(-normal, Vector3.up);
+                StudentAvatar.Build(seatRoot, computer, 0f, 0f);
+            }
         }
+
         students = computers.ToArray();
         return layout;
     }
 
-    private static void StudentPlace(Transform parent, string name, Vector3 seat, float yaw,
-        Material wood, Material metal, Material monitor, Material chair, Mesh cube)
-    {
-        Transform place = new GameObject(name).transform;
-        place.SetParent(parent, false);
-        place.localPosition = seat;
-        place.localRotation = Quaternion.Euler(0f, yaw, 0f);
+    private static Vector3 ToUnityPoint(float x, float y, float z) =>
+        ModelOrigin + ModelScale * new Vector3(-y, z, x);
 
-        Box(place, "Столешница", new Vector3(0f, DeskHeight, 0.8f), new Vector3(1.32f, 0.09f, 0.71f), wood, cube);
-        Box(place, "Опора", new Vector3(-0.55f, 0.36f, 0.8f), new Vector3(0.075f, 0.72f, 0.53f), metal, cube);
-        Box(place, "Опора", new Vector3(0.55f, 0.36f, 0.8f), new Vector3(0.075f, 0.72f, 0.53f), metal, cube);
-        Box(place, "Монитор", new Vector3(0f, 1.1f, 1.08f), new Vector3(0.65f, 0.35f, 0.08f), monitor, cube);
-        Box(place, "Подставка", new Vector3(0f, 0.898f, 1.08f), new Vector3(0.082f, 0.2f, 0.1f), metal, cube);
-        Box(place, "Сиденье", new Vector3(0f, 0.45f, 0f), new Vector3(0.48f, 0.07f, 0.43f), chair, cube);
-        Box(place, "Спинка", new Vector3(0f, 0.69f, -0.25f), new Vector3(0.48f, 0.38f, 0.07f), chair, cube);
-    }
-
-    private static void CentralIsland(Transform parent, Material wood, Material metal, Material monitor, Material chair, Mesh cube)
-    {
-        Transform island = new GameObject("Центральный стол").transform;
-        island.SetParent(parent, false);
-        island.localPosition = new Vector3(-0.35f, 0f, 3.25f);
-
-        Box(island, "Столешница", new Vector3(0f, DeskHeight, 0f), new Vector3(1.8f, 0.09f, 5.1f), wood, cube);
-        Box(island, "Опора", new Vector3(-0.8f, 0.36f, 0f), new Vector3(0.07f, 0.72f, 4.9f), metal, cube);
-        Box(island, "Опора", new Vector3(0.8f, 0.36f, 0f), new Vector3(0.07f, 0.72f, 4.9f), metal, cube);
-
-        foreach (float z in new[] { 5.2f, 3.25f, 1.3f })
-            IslandStation(island, "Место ученика за центральным столом", z, -1f, metal, monitor, chair, cube);
-
-        IslandStation(island, "Место учителя за центральным столом", 3.25f, 1f, metal, monitor, chair, cube);
-    }
-
-    private static void IslandStation(Transform island, string name, float z, float side, Material metal, Material monitor,
-        Material chair, Mesh cube)
-    {
-        Transform station = new GameObject(name).transform;
-        station.SetParent(island, false);
-        station.localPosition = new Vector3(0f, 0f, z - island.localPosition.z);
-
-        float chairX = 1.35f * side;
-        float monitorX = 0.5f * side;
-
-        Box(station, "Сиденье", new Vector3(chairX, 0.45f, 0f), new Vector3(0.43f, 0.07f, 0.48f), chair, cube);
-        Box(station, "Спинка", new Vector3(chairX + 0.25f * side, 0.69f, 0f), new Vector3(0.07f, 0.38f, 0.48f), chair, cube);
-        Box(station, "Монитор", new Vector3(monitorX, 1.1f, 0f), new Vector3(0.08f, 0.35f, 0.65f), monitor, cube);
-        Box(station, "Подставка", new Vector3(monitorX, 0.898f, 0f), new Vector3(0.1f, 0.2f, 0.08f), metal, cube);
-    }
-
-    private static void Box(Transform parent, string name, Vector3 position, Vector3 size, Material material, Mesh cube)
-    {
-        GameObject part = new(name, typeof(MeshFilter), typeof(MeshRenderer));
-        part.transform.SetParent(parent, false);
-        part.transform.localPosition = position;
-        part.transform.localScale = size;
-        part.GetComponent<MeshFilter>().sharedMesh = cube;
-        part.GetComponent<MeshRenderer>().sharedMaterial = material;
-    }
+    private static Vector3 ToUnityDirection(float x, float y, float z) =>
+        new Vector3(-y, z, x);
 }

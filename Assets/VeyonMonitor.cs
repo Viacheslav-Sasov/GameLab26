@@ -42,53 +42,54 @@ internal sealed class VeyonMonitor
         evidence = new ClassroomSession.Evidence[students.Length];
         this.students = students;
         this.font = font;
-        root = ComputerUI.Panel(desktop, "Veyon Master", new Vector2(24, 14), new Vector2(908, 426), new Color32(232, 238, 243, 255)).rectTransform;
-        ComputerUI.Panel(root, "Заголовок", Vector2.zero, new Vector2(908, 44), new Color32(35, 64, 88, 255));
-        ComputerUI.Label(root, font, "Veyon Master  ·  Кабинет информатики", new Vector2(16, 10), new Vector2(760, 28), 20, Color.white);
-        close = Button(root, "×", new Vector2(858, 5), new Vector2(40, 32));
-        heading = ComputerUI.Label(root, font, $"Компьютеры учеников  ·  В сети: {students.Length}  ·  Нажмите на экран", new Vector2(16, 52), new Vector2(876, 25), 16, new Color32(35, 64, 88, 255));
-        grid = ComputerUI.Rect(root, "Все компьютеры", new Vector2(16, 84), new Vector2(876, 328));
+        root = ComputerUI.Panel(desktop, "Veyon Master", new Vector2(18, 12), new Vector2(920, 428), new Color32(232, 238, 243, 255)).rectTransform;
+        ComputerUI.Panel(root, "Заголовок", Vector2.zero, new Vector2(920, 54), new Color32(35, 64, 88, 255));
+        ComputerUI.Label(root, font, "Veyon Master  ·  Кабинет информатики", new Vector2(18, 10), new Vector2(790, 36), 30, Color.white);
+        close = Button(root, "×", new Vector2(860, 8), new Vector2(46, 38), 28);
+        heading = ComputerUI.Label(root, font, $"Компьютеры учеников  ·  В сети: {students.Length}  ·  Нажмите на экран", new Vector2(18, 62), new Vector2(884, 28), 22, new Color32(35, 64, 88, 255));
+        grid = ComputerUI.Rect(root, "Все компьютеры", new Vector2(18, 96), new Vector2(884, 320));
         tiles = new RectTransform[students.Length];
         for (int i = 0; i < students.Length; i++)
         {
-            Vector2 position = new Vector2((i % 5) * 176, (i / 5) * 110);
-            RectTransform tile = ComputerUI.Panel(grid, students[i].ComputerName, position, new Vector2(170, 104), Color.white).rectTransform;
+            Vector2 position = new Vector2((i % 5) * 176, (i / 5) * 106);
+            RectTransform tile = ComputerUI.Panel(grid, students[i].ComputerName, position, new Vector2(168, 100), Color.white).rectTransform;
             tiles[i] = tile;
-            ComputerUI.Label(tile, font, students[i].ComputerName, new Vector2(4, 2), new Vector2(162, 20), 12, new Color32(35, 64, 88, 255));
-            StudentScreenView screen = new(tile, font, new Vector2(3, 24), new Vector2(164, 77), true);
+            ComputerUI.Label(tile, font, students[i].ComputerName, new Vector2(6, 2), new Vector2(156, 22), 16, new Color32(35, 64, 88, 255));
+            StudentScreenView screen = new(tile, font, new Vector2(4, 26), new Vector2(160, 70), true);
             students[i].Observe(screen);
         }
-        detail = ComputerUI.Rect(root, "Наблюдение", new Vector2(16, 84), new Vector2(876, 328));
-        back = Button(detail, "← Все компьютеры", new Vector2(624, 0), new Vector2(248, 34));
-        capture = Button(detail, "Зафиксировать экран", new Vector2(624, 44), new Vector2(248, 34));
-        report = Button(detail, "Оформить замечание", new Vector2(624, 88), new Vector2(248, 34));
-        noteButton = Button(detail, "Написать замечание", new Vector2(624, 132), new Vector2(248, 34));
+        detail = ComputerUI.Rect(root, "Наблюдение", new Vector2(18, 96), new Vector2(884, 320));
+        back = Button(detail, "← Все компьютеры", new Vector2(636, 0), new Vector2(248, 36), 19);
+        capture = Button(detail, "Зафиксировать экран", new Vector2(636, 40), new Vector2(248, 36), 20);
+        report = Button(detail, "Оформить замечание", new Vector2(636, 80), new Vector2(248, 36), 20);
+        noteButton = Button(detail, "Написать замечание", new Vector2(636, 120), new Vector2(248, 36), 20);
         noteButtonLabel = noteButton.GetComponentInChildren<Text>();
-        viewSnapshot = Button(detail, "Открыть снимок", new Vector2(624, 176), new Vector2(248, 34));
+        viewSnapshot = Button(detail, "Открыть снимок", new Vector2(636, 160), new Vector2(248, 36), 20);
         snapshotButtonLabel = viewSnapshot.GetComponentInChildren<Text>();
-        notes = ComputerUI.Label(detail, font, "", new Vector2(630, 220), new Vector2(242, 104), 14, new Color32(35, 64, 88, 255));
-        savedScreen = new StudentScreenView(detail, font, Vector2.zero, new Vector2(608, 326), false);
+        notes = ComputerUI.Label(detail, font, "", new Vector2(642, 202), new Vector2(236, 114), 14, new Color32(35, 64, 88, 255));
+        savedScreen = new StudentScreenView(detail, font, Vector2.zero, new Vector2(620, 300), false);
 
-        notePanel = ComputerUI.Panel(detail, "Замечание словами", Vector2.zero, new Vector2(608, 326), new Color32(20, 28, 40, 245)).rectTransform;
-        ComputerUI.Label(notePanel, font, "Замечание на экран ученика", new Vector2(18, 12), new Vector2(560, 28), 20, Color.white);
-        Image notePaper = ComputerUI.Panel(notePanel, "Рамка замечания", new Vector2(14, 48), new Vector2(580, 206), new Color32(186, 106, 44, 255));
-        ComputerUI.Panel(notePaper.transform, "Бумага", new Vector2(2, 2), new Vector2(576, 202), new Color32(255, 247, 231, 255));
-        noteField = ComputerUI.Label(notePaper.transform, font, "", new Vector2(10, 8), new Vector2(556, 186), 17, new Color32(62, 42, 24, 255));
+        notePanel = ComputerUI.Panel(detail, "Замечание словами", Vector2.zero, new Vector2(620, 300), new Color32(20, 28, 40, 245)).rectTransform;
+        ComputerUI.Label(notePanel, font, "Замечание на экран ученика", new Vector2(18, 14), new Vector2(584, 38), 26, Color.white);
+        Image notePaper = ComputerUI.Panel(notePanel, "Рамка замечания", new Vector2(14, 54), new Vector2(592, 172), new Color32(186, 106, 44, 255));
+        ComputerUI.Panel(notePaper.transform, "Бумага", new Vector2(2, 2), new Vector2(588, 168), new Color32(255, 247, 231, 255));
+        noteField = ComputerUI.Label(notePaper.transform, font, "", new Vector2(12, 8), new Vector2(568, 152), 22, new Color32(62, 42, 24, 255));
         ComputerUI.Label(notePanel, font, "Печатайте на клавиатуре · Enter — отправить · Backspace — стереть.\nПустое поле снимает замечание с экрана.",
-            new Vector2(18, 256), new Vector2(560, 34), 12, new Color32(164, 188, 204, 255));
-        noteSend = Button(notePanel, "Отправить ученику", new Vector2(14, 292), new Vector2(226, 28));
-        noteCancel = Button(notePanel, "Отмена", new Vector2(250, 292), new Vector2(150, 28));
+            new Vector2(18, 230), new Vector2(586, 32), 14, new Color32(164, 188, 204, 255));
+        noteSend = Button(notePanel, "Отправить ученику", new Vector2(14, 266), new Vector2(250, 28), 17);
+        noteCancel = Button(notePanel, "Отмена", new Vector2(276, 266), new Vector2(150, 28), 17);
         notePanel.gameObject.SetActive(false);
         detail.gameObject.SetActive(false);
         ShowGrid();
         SetVisible(false);
     }
 
-    private Image Button(Transform parent, string caption, Vector2 position, Vector2 size)
+    private Image Button(Transform parent, string caption, Vector2 position, Vector2 size, int fontSize)
     {
         Image button = ComputerUI.Panel(parent, caption, position, size, new Color32(59, 94, 120, 255));
-        Text label = ComputerUI.Label(button.transform, font, caption, new Vector2(6, 4), size - new Vector2(12, 8), 15, Color.white);
+        Text label = ComputerUI.Label(button.transform, font, caption, new Vector2(6, 0), new Vector2(size.x - 12, size.y), fontSize, Color.white);
         label.alignment = TextAnchor.MiddleCenter;
+        label.verticalOverflow = VerticalWrapMode.Overflow;
         return button;
     }
 
@@ -150,7 +151,7 @@ internal sealed class VeyonMonitor
                 enlarged.Root.gameObject.SetActive(false);
                 Object.Destroy(enlarged.Root.gameObject);
             }
-            enlarged = new StudentScreenView(detail, font, Vector2.zero, new Vector2(608, 326), false);
+            enlarged = new StudentScreenView(detail, font, Vector2.zero, new Vector2(620, 300), false);
             students[i].Observe(enlarged);
             ShowSnapshot(false);
             notes.text = EvidenceText(selected);
@@ -218,7 +219,7 @@ internal sealed class VeyonMonitor
     {
         noteOpen = false;
         draft = "";
-        notePanel.gameObject.SetActive(false);
+        if (notePanel != null) notePanel.gameObject.SetActive(false);
     }
 
     private void RefreshNoteField()

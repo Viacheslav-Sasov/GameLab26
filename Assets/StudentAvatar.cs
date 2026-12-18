@@ -161,7 +161,7 @@ internal sealed class StudentAvatar : MonoBehaviour
     private static Material Paint(Color color)
     {
         if (paints.TryGetValue(color, out Material cached)) return cached;
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Unlit/Color");
+        Shader shader = Shader.Find("GameLab26/Classroom") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Unlit/Color");
         Material material = new(shader) { name = "Ученик" };
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
         if (material.HasProperty("_Color")) material.color = color;

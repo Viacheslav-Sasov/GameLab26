@@ -32,46 +32,49 @@ internal sealed class ClassroomJournal
         variantLabels = new Text[session.Students.Length];
         RectTransform[] panels = new RectTransform[3];
         string[] headings = { "Доска почёта", "Лабораторная № 1 · Таблица вариантов", "Журнал присутствующих" };
+        float[] headingWidths = { 740f, 600f, 350f };
+        int[] headingSizes = { 30, 25, 26 };
         for (int i = 0; i < panels.Length; i++)
         {
-            panels[i] = ComputerUI.Panel(pages[i].transform, headings[i], new Vector2(36, 184), new Vector2(884, 250), new Color32(242, 247, 245, 255)).rectTransform;
-            Text heading = ComputerUI.Label(panels[i], font, headings[i], new Vector2(12, 8), new Vector2(580, 28), 20, Ink);
+            panels[i] = ComputerUI.Panel(pages[i].transform, headings[i], new Vector2(28, 188), new Vector2(900, 242), new Color32(242, 247, 245, 255)).rectTransform;
+            Text heading = ComputerUI.Label(panels[i], font, headings[i], new Vector2(14, 4), new Vector2(headingWidths[i], 36), headingSizes[i], Ink);
             if (i == 1) variantHeading = heading;
-            notices[i] = ComputerUI.Label(panels[i], font, "", new Vector2(12, 225), new Vector2(860, 23), 13, Ink);
+            notices[i] = ComputerUI.Label(panels[i], font, "", new Vector2(14, 212), new Vector2(872, 26), 19, Ink);
         }
-        previous = Button(panels[0], font, "←", new Vector2(748, 6), new Vector2(54, 30));
-        next = Button(panels[0], font, "→", new Vector2(812, 6), new Vector2(54, 30));
+        previous = Button(panels[0], font, "←", new Vector2(770, 4), new Vector2(56, 32), 22);
+        next = Button(panels[0], font, "→", new Vector2(836, 4), new Vector2(56, 32), 22);
         for (int i = 0; i < boardLabels.Length; i++)
         {
-            RectTransform card = ComputerUI.Panel(panels[0], "Замечание", new Vector2(12 + (i % 2) * 430, 44 + (i / 2) * 84), new Vector2(420, 78), Color.white).rectTransform;
+            RectTransform card = ComputerUI.Panel(panels[0], "Замечание", new Vector2(14 + (i % 2) * 446, 42 + (i / 2) * 84), new Vector2(428, 80), Color.white).rectTransform;
             boardCards[i] = card;
-            boardLabels[i] = ComputerUI.Label(card, font, "", new Vector2(8, 5), new Vector2(404, 70), 14, Ink);
+            boardLabels[i] = ComputerUI.Label(card, font, "", new Vector2(10, 4), new Vector2(408, 72), 19, Ink);
         }
-        snapshotPanel = ComputerUI.Panel(panels[0], "Снимок нарушения", Vector2.zero, new Vector2(884, 250), new Color32(242, 247, 245, 255)).rectTransform;
-        snapshotCaption = ComputerUI.Label(snapshotPanel, font, "", new Vector2(12, 8), new Vector2(670, 30), 18, Ink);
-        closeSnapshot = Button(snapshotPanel, font, "← К замечаниям", new Vector2(720, 6), new Vector2(148, 30));
-        snapshotScreen = new StudentScreenView(snapshotPanel, font, new Vector2(12, 41), new Vector2(608, 326), false);
-        snapshotScreen.Root.localScale = Vector3.one * 0.62f;
+        snapshotPanel = ComputerUI.Panel(panels[0], "Снимок нарушения", Vector2.zero, new Vector2(900, 242), new Color32(242, 247, 245, 255)).rectTransform;
+        snapshotCaption = ComputerUI.Label(snapshotPanel, font, "", new Vector2(14, 6), new Vector2(690, 34), 25, Ink);
+        closeSnapshot = Button(snapshotPanel, font, "← К замечаниям", new Vector2(724, 6), new Vector2(162, 34), 20);
+        snapshotScreen = new StudentScreenView(snapshotPanel, font, new Vector2(14, 46), new Vector2(620, 184), false);
         snapshotPanel.gameObject.SetActive(false);
-        check = Button(panels[2], font, "Проверить журнал", new Vector2(424, 6), new Vector2(216, 30));
-        phones = Button(panels[2], font, "Пересчитать телефоны", new Vector2(648, 6), new Vector2(220, 30));
-        nextLab = Button(panels[1], font, "Начать лабораторную", new Vector2(648, 6), new Vector2(220, 30));
+        check = Button(panels[2], font, "Проверить журнал", new Vector2(372, 4), new Vector2(220, 34), 19);
+        phones = Button(panels[2], font, "Пересчитать телефоны", new Vector2(602, 4), new Vector2(284, 34), 19);
+        nextLab = Button(panels[1], font, "Начать лабораторную", new Vector2(620, 4), new Vector2(266, 34), 18);
         nextLabLabel = nextLab.GetComponentInChildren<Text>();
         for (int i = 0; i < session.Students.Length; i++)
         {
-            Vector2 position = new Vector2(12 + (i / 7) * 430, 44 + (i % 7) * 25);
-            Image row = Button(panels[2], font, "", position, new Vector2(420, 23));
+            Vector2 position = new Vector2(14 + (i / 7) * 446, 42 + (i % 7) * 23);
+            Image row = Button(panels[2], font, "", position, new Vector2(428, 22), 18);
             attendanceButtons[i] = row.rectTransform;
             attendanceLabels[i] = row.GetComponentInChildren<Text>();
-            variantLabels[i] = ComputerUI.Label(panels[1], font, "", position, new Vector2(420, 24), 15, Ink);
+            variantLabels[i] = ComputerUI.Label(panels[1], font, "", position, new Vector2(428, 22), 18, Ink);
         }
         Refresh();
     }
 
-    private static Image Button(Transform parent, Font font, string text, Vector2 position, Vector2 size)
+    private static Image Button(Transform parent, Font font, string text, Vector2 position, Vector2 size, int fontSize)
     {
         Image button = ComputerUI.Panel(parent, text, position, size, new Color32(214, 232, 225, 255));
-        ComputerUI.Label(button.transform, font, text, new Vector2(6, 2), size - new Vector2(12, 4), 14, Ink);
+        Text label = ComputerUI.Label(button.transform, font, text, new Vector2(6, 0), new Vector2(size.x - 12, size.y), fontSize, Ink);
+        label.alignment = TextAnchor.MiddleCenter;
+        label.verticalOverflow = VerticalWrapMode.Overflow;
         return button;
     }
 

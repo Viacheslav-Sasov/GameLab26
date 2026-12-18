@@ -113,21 +113,61 @@ internal sealed class StudentScreenView
     {
         this.compact = compact;
         Root = ComputerUI.Panel(parent, "Экран ученика", position, size, new Color32(22, 30, 43, 255)).rectTransform;
-        title = ComputerUI.Label(Root, font, "", new Vector2(8, 4), new Vector2(size.x - 16, 24), compact ? 12 : 18, Color.white);
-        content = ComputerUI.Label(Root, font, "", new Vector2(10, 32), new Vector2(size.x - 20, size.y - 64), compact ? 10 : 17, new Color32(191, 218, 229, 255));
-        status = ComputerUI.Label(Root, font, "", new Vector2(8, size.y - 27), new Vector2(size.x - 16, 22), compact ? 10 : 14, new Color32(119, 218, 188, 255));
-        progress = ComputerUI.Panel(Root, "Ход занятия", new Vector2(0, size.y - 3), new Vector2(size.x, 3), new Color32(86, 188, 164, 255));
+        if (compact)
+        {
+            title = ComputerUI.Label(Root, font, "", new Vector2(5, 2), new Vector2(size.x - 10, 18), 13, Color.white);
+            content = ComputerUI.Label(Root, font, "", new Vector2(6, 20), new Vector2(size.x - 12, size.y - 42), 11, new Color32(191, 218, 229, 255));
+            status = ComputerUI.Label(Root, font, "", new Vector2(5, size.y - 20), new Vector2(size.x - 10, 18), 11, new Color32(119, 218, 188, 255));
+            progress = ComputerUI.Panel(Root, "Ход занятия", new Vector2(0, size.y - 3), new Vector2(size.x, 3), new Color32(86, 188, 164, 255));
+        }
+        else if (size.y >= 260f)
+        {
+            title = ComputerUI.Label(Root, font, "", new Vector2(10, 6), new Vector2(size.x - 20, 38), 30, Color.white);
+            content = ComputerUI.Label(Root, font, "", new Vector2(12, 46), new Vector2(size.x - 24, size.y - 92), 25, new Color32(191, 218, 229, 255));
+            status = ComputerUI.Label(Root, font, "", new Vector2(10, size.y - 42), new Vector2(size.x - 20, 32), 20, new Color32(119, 218, 188, 255));
+            progress = ComputerUI.Panel(Root, "Ход занятия", new Vector2(0, size.y - 4), new Vector2(size.x, 4), new Color32(86, 188, 164, 255));
+        }
+        else
+        {
+            title = ComputerUI.Label(Root, font, "", new Vector2(8, 3), new Vector2(size.x - 16, 28), 23, Color.white);
+            content = ComputerUI.Label(Root, font, "", new Vector2(10, 32), new Vector2(size.x - 20, size.y - 64), 20, new Color32(191, 218, 229, 255));
+            status = ComputerUI.Label(Root, font, "", new Vector2(8, size.y - 31), new Vector2(size.x - 16, 26), 17, new Color32(119, 218, 188, 255));
+            progress = ComputerUI.Panel(Root, "Ход занятия", new Vector2(0, size.y - 3), new Vector2(size.x, 3), new Color32(86, 188, 164, 255));
+        }
 
         // The written remark lives in a frame on this single screen only.
-        Vector2 framePosition = compact ? new Vector2(4, size.y - 56) : new Vector2(10, 58);
-        Vector2 frameSize = compact ? new Vector2(size.x - 8, 22) : new Vector2(size.x - 20, size.y - 128);
+        Vector2 framePosition;
+        Vector2 frameSize;
+        int noteTitleSize, noteBodySize;
+        if (compact)
+        {
+            framePosition = new Vector2(4, size.y - 34);
+            frameSize = new Vector2(size.x - 8, 30);
+            noteTitleSize = 10;
+            noteBodySize = 10;
+        }
+        else if (size.y >= 260f)
+        {
+            framePosition = new Vector2(12, 52);
+            frameSize = new Vector2(size.x - 24, Mathf.Min(size.y - 108f, 210f));
+            noteTitleSize = 18;
+            noteBodySize = 20;
+        }
+        else
+        {
+            framePosition = new Vector2(8, 32);
+            frameSize = new Vector2(size.x - 16, size.y - 72);
+            noteTitleSize = 16;
+            noteBodySize = 15;
+        }
         noteFrame = ComputerUI.Panel(Root, "Замечание преподавателя", framePosition, frameSize, new Color32(186, 106, 44, 255));
-        RectTransform paper = ComputerUI.Panel(noteFrame.transform, "Текст замечания", new Vector2(2, 2),
-            frameSize - new Vector2(4, 4), new Color32(255, 247, 231, 255)).rectTransform;
-        noteTitle = ComputerUI.Label(paper, font, "Замечание преподавателя", new Vector2(6, compact ? 2 : 4),
-            new Vector2(frameSize.x - 16, compact ? 16 : 24), compact ? 9 : 15, new Color32(158, 82, 28, 255));
-        noteBody = ComputerUI.Label(paper, font, "", new Vector2(6, compact ? 18 : 30),
-            new Vector2(frameSize.x - 16, frameSize.y - (compact ? 22 : 40)), compact ? 9 : 16, new Color32(62, 42, 24, 255));
+        float inset = compact ? 2f : 3f;
+        RectTransform paper = ComputerUI.Panel(noteFrame.transform, "Текст замечания", new Vector2(inset, inset),
+            frameSize - new Vector2(inset * 2f, inset * 2f), new Color32(255, 247, 231, 255)).rectTransform;
+        noteTitle = ComputerUI.Label(paper, font, "Замечание преподавателя", new Vector2(compact ? 4 : 8, compact ? 1 : 4),
+            new Vector2(frameSize.x - (compact ? 16 : 28), compact ? 16 : 24), compact ? 10 : noteTitleSize, new Color32(158, 82, 28, 255));
+        noteBody = ComputerUI.Label(paper, font, "", new Vector2(compact ? 4 : 8, compact ? 18 : 30),
+            new Vector2(frameSize.x - (compact ? 16 : 28), frameSize.y - (compact ? 24 : 40)), noteBodySize, new Color32(62, 42, 24, 255));
         noteFrame.gameObject.SetActive(false);
     }
     public void Refresh(StudentComputer state)
@@ -147,7 +187,7 @@ internal sealed class StudentScreenView
         title.text = application;
         content.text = body;
         status.text = activity;
-        progress.rectTransform.sizeDelta = new Vector2(Root.sizeDelta.x * completion, 3);
+        progress.rectTransform.sizeDelta = new Vector2(Root.sizeDelta.x * completion, progress.rectTransform.sizeDelta.y);
         ShowNote(note);
     }
 
