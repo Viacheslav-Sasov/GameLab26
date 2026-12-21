@@ -21,6 +21,9 @@ public sealed class TeacherDesk : MonoBehaviour
     [SerializeField] private Material deskWood;
     [SerializeField] private Material deskMetal;
     [SerializeField] private Material monitorCase;
+    [SerializeField] private Material chairMaterial;
+    [SerializeField] private Material columnMaterial;
+    [SerializeField] private Texture2D lockWallpaper;
 
     private static readonly int PowerGlow = Shader.PropertyToID("_TeacherDeskPowerGlow");
     private static readonly int BootElapsed = Shader.PropertyToID("_TeacherDeskBootElapsed");
@@ -29,7 +32,7 @@ public sealed class TeacherDesk : MonoBehaviour
     private const float FocusDistance = 0.79f;
     private Camera view;
     private InputAction toggleFocusAction;
-    private GameObject rearWorkstations;
+    private GameObject classroomFurniture;
     private Quaternion homeRotation;
     private Vector3 homePosition;
     private float homePitch;
@@ -38,6 +41,7 @@ public sealed class TeacherDesk : MonoBehaviour
     private GUIStyle badgeStyle;
     private Texture2D powerGlow;
     private Texture2D wallpaper;
+    private bool ownsWallpaper;
     private float yaw;
     private float pitch;
     private float bootEnds;
@@ -57,7 +61,9 @@ public sealed class TeacherDesk : MonoBehaviour
         buttonOff = powerButton.sharedMaterial;
         wallpaper = LoadLockWallpaper();
         computerInterface.Initialize(wallpaper);
-        rearWorkstations = TeacherDeskRoom.SpawnRearWorkstations(classroomRoot, deskWood, deskMetal, monitorCase);
+        classroomFurniture = TeacherDeskRoom.BuildClassroom(classroomRoot, deskWood, deskMetal, monitorCase, chairMaterial, columnMaterial,
+            computerInterface.ScreenFont, out StudentComputer[] students);
+        computerInterface.ConnectStudents(students);
         powerGlow = CreatePowerGlow();
         toggleFocusAction = new InputAction("Переключить вид моноблока", InputActionType.Button, "<Keyboard>/escape");
         toggleFocusAction.performed += ToggleMonitorFocus;
@@ -82,7 +88,9 @@ public sealed class TeacherDesk : MonoBehaviour
         if (wasBooting && powered && !booting)
             focusOnMonitor = true;
 
-        if (!focusOnMonitor && keyboard != null)
+        computerInterface.Tick();
+
+        if (!focusOnMonitor && keyboard != null && !computerInterface.Typing)
         {
             float step = 90f * Time.unscaledDeltaTime;
             yaw += ((keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0)) * step;
@@ -160,6 +168,11 @@ public sealed class TeacherDesk : MonoBehaviour
 
     private void ToggleMonitorFocus(InputAction.CallbackContext _)
     {
+        if (computerInterface.Typing)
+        {
+            computerInterface.CancelTyping();
+            return;
+        }
         if (powered && Time.unscaledTime >= bootEnds && !wasBooting)
             focusOnMonitor = !focusOnMonitor;
     }
@@ -185,8 +198,10 @@ public sealed class TeacherDesk : MonoBehaviour
         Panel(new Rect(27f, 30f, 7f, 7f), powered ? new Color32(92, 226, 204, 255) : new Color32(165, 177, 184, 255));
         GUI.Label(new Rect(42f, 16f, statusWidth - 26f, 34f), status, badgeStyle);
 
-        string controls = focusOnMonitor ? "Esc — отойти от монитора" : "WASD — обзор   ·   ЛКМ — действие";
-        if (powered && !wasBooting && !focusOnMonitor)
+        string controls = computerInterface.Typing
+            ? "Печатайте замечание   ·   Enter — отправить   ·   Esc — отмена"
+            : focusOnMonitor ? "Esc — отойти от монитора" : "WASD — обзор   ·   ЛКМ — действие";
+        if (powered && !wasBooting && !focusOnMonitor && !computerInterface.Typing)
             controls += "   ·   Esc — к монитору";
         float controlsWidth = textStyle.CalcSize(new GUIContent(controls)).x + 24f;
         Rect controlsRect = new((Screen.width - controlsWidth) * 0.5f, Screen.height - 46f, controlsWidth, 30f);
@@ -213,11 +228,11 @@ public sealed class TeacherDesk : MonoBehaviour
     {
         toggleFocusAction?.Dispose();
         Shader.SetGlobalVector(PowerGlow, Vector4.zero);
-        if (rearWorkstations != null)
-            Destroy(rearWorkstations);
+        if (classroomFurniture != null)
+            Destroy(classroomFurniture);
         if (powerGlow != null)
             Destroy(powerGlow);
-        if (wallpaper != null)
+        if (ownsWallpaper && wallpaper != null)
             Destroy(wallpaper);
     }
 
@@ -229,8 +244,15 @@ public sealed class TeacherDesk : MonoBehaviour
         GUI.color = previous;
     }
 
-    private static Texture2D LoadLockWallpaper()
+    private Texture2D LoadLockWallpaper()
     {
+        Texture2D rug = Resources.Load<Texture2D>("kovrik");
+        if (rug != null)
+            return rug;
+
+        if (lockWallpaper != null)
+            return lockWallpaper;
+
         string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         if (string.IsNullOrEmpty(windows))
             return null;
@@ -251,7 +273,10 @@ public sealed class TeacherDesk : MonoBehaviour
 
         Texture2D texture = new(2, 2, TextureFormat.RGB24, false) { name = "Стандартные обои экрана входа" };
         if (texture.LoadImage(bytes, true))
+        {
+            ownsWallpaper = true;
             return texture;
+        }
 
         Destroy(texture);
         return null;
