@@ -46,7 +46,8 @@ internal sealed class VeyonMonitor
         ComputerUI.Panel(root, "Заголовок", Vector2.zero, new Vector2(920, 54), new Color32(35, 64, 88, 255));
         ComputerUI.Label(root, font, "Veyon Master  ·  Кабинет информатики", new Vector2(18, 10), new Vector2(790, 36), 30, Color.white);
         close = Button(root, "×", new Vector2(860, 8), new Vector2(46, 38), 28);
-        heading = ComputerUI.Label(root, font, $"Компьютеры учеников  ·  В сети: {students.Length}  ·  Нажмите на экран", new Vector2(18, 62), new Vector2(884, 28), 22, new Color32(35, 64, 88, 255));
+        int online = System.Array.FindAll(students, student => student.IsPresent).Length;
+        heading = ComputerUI.Label(root, font, $"Компьютеры учеников  ·  В сети: {online} из {students.Length}  ·  Нажмите на экран", new Vector2(18, 62), new Vector2(884, 28), 22, new Color32(35, 64, 88, 255));
         grid = ComputerUI.Rect(root, "Все компьютеры", new Vector2(18, 96), new Vector2(884, 320));
         tiles = new RectTransform[students.Length];
         for (int i = 0; i < students.Length; i++)

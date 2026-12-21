@@ -17,6 +17,10 @@ internal sealed class ClassroomSession
         public int Variant;
         public int Lab;
         public bool PhoneOnDesk;
+        public bool PhoneInTray;
+        public float NoiseUntil { get; set; }
+        public float AttentionUntil { get; set; }
+        public float RollCallUntil { get; set; }
         public bool HasRemark;
         public string Note;
         public Student(string name, bool present, int variant)
@@ -33,6 +37,7 @@ internal sealed class ClassroomSession
         public readonly string Application;
         public readonly float Progress;
         public bool Reported { get; internal set; }
+        public int ReportedLab { get; internal set; }
         internal Evidence(int student, int revision, int activity, string name, string content, float time, string application, float progress)
         {
             StudentIndex = student;
@@ -49,21 +54,107 @@ internal sealed class ClassroomSession
     private readonly List<Evidence> evidence = new();
     private readonly List<Evidence> reports = new();
     public IReadOnlyList<Evidence> Reports => reports;
+    public IReadOnlyList<Evidence> CapturedScreens => evidence;
     public int Lab { get; private set; } = 1;
+    public int AnnouncementVersion { get; private set; }
+    public int AnnouncedStudent { get; private set; } = -1;
+    public string Announcement { get; private set; } = "";
+    public string SpokenAnnouncement { get; private set; } = "";
+    public string AnnouncementVoiceKey { get; private set; } = "";
+    private readonly HashSet<string> classroomEvents = new();
+    private readonly bool[] submittedReports = new bool[LabCount];
+    public bool LessonReportSubmitted => submittedReports[Lab - 1];
+    public int SubmittedReports
+    {
+        get { int count = 0; foreach (bool submitted in submittedReports) if (submitted) count++; return count; }
+    }
+    public bool SubmitLessonReport(int present, int absent, int incidents)
+    {
+        int actualPresent = 0, actualIncidents = 0;
+        foreach (Student student in Students) if (student.IsPresent) actualPresent++;
+        foreach (Evidence report in reports) if (report.ReportedLab == Lab) actualIncidents++;
+        bool valid = present == actualPresent && absent == Students.Length - actualPresent && incidents == actualIncidents;
+        submittedReports[Lab - 1] = valid;
+        Notice = valid ? (SubmittedReports == LabCount
+            ? "Все пять отчётов приняты. Лабораторные завершены!"
+            : $"Отчёт по ЛР № {Lab} заполнен верно. Сдано отчётов: {SubmittedReports}/{LabCount}.")
+            : "Отчёт не принят. Сверьте присутствующих, отсутствующих и замечания за эту лабораторную.";
+        return valid;
+    }
     public bool HasNextLab => Lab < LabCount;
+    public int PresentCount
+    {
+        get { int count = 0; foreach (Student student in Students) if (student.IsPresent) count++; return count; }
+    }
+    public int MissingPhoneCount => PresentCount - TrayPhoneCount;
+    public int[] AskMissingPhones()
+    {
+        var missing = new List<int>();
+        var names = new List<string>();
+        for (int i = 0; i < Students.Length; i++)
+        {
+            if (!Students[i].IsPresent || Students[i].PhoneInTray) continue;
+            missing.Add(i); names.Add(Students[i].Name);
+        }
+        if (missing.Count > 0)
+        {
+            Announcement = "Кто не сдал телефон?";
+            SpokenAnnouncement = "Так, кто не сдал телефон?";
+            AnnouncementVoiceKey = "phones_question";
+            AnnouncedStudent = -1; AnnouncementVersion++;
+            Notice = "Не сдали телефоны: " + string.Join(", ", names) + ".";
+        }
+        return missing.ToArray();
+    }
+    public int SubmitMissingPhones()
+    {
+        int count = 0;
+        foreach (Student student in Students)
+        {
+            if (!student.IsPresent || student.PhoneInTray) continue;
+            student.PhoneOnDesk = false; student.PhoneInTray = true; count++;
+        }
+        Notice = $"Телефоны сдали: {count}. В коробке: {TrayPhoneCount}.";
+        return count;
+    }
+    public int TrayPhoneCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (Student student in Students) if (student.PhoneInTray) count++;
+            return count;
+        }
+    }
     public string Notice { get; private set; } = "Отметьте присутствующих во вкладке «Участники».";
     public ClassroomSession(string[] names, bool[] present)
     {
         if (names.Length != present.Length) throw new ArgumentException("Mismatched classroom roster");
         Students = new Student[names.Length];
         for (int i = 0; i < names.Length; i++)
-            Students[i] = new Student(names[i], present[i], i + 1) { PhoneOnDesk = present[i] && i % 3 == 0 };
+            Students[i] = new Student(names[i], present[i], i + 1);
+        ResetPhones();
     }
-    public void CycleAttendance(int index)
+    public (int Unchecked, int Mistakes) AttendanceSummary
     {
-        Students[index].Mark = (Attendance)(((int)Students[index].Mark + 1) % 3);
+        get
+        {
+            int uncheckedCount = 0, mistakes = 0;
+            foreach (Student student in Students)
+            {
+                if (student.Mark == Attendance.Unchecked) uncheckedCount++;
+                else if ((student.Mark == Attendance.Present) != student.IsPresent) mistakes++;
+            }
+            return (uncheckedCount, mistakes);
+        }
+    }
+    public bool AttendanceComplete => AttendanceSummary == (0, 0);
+    public void SetAttendance(int index, Attendance mark)
+    {
+        Students[index].Mark = mark;
         Notice = "Отметки изменены. Нажмите «Проверить журнал».";
     }
+    public void CycleAttendance(int index) => SetAttendance(index, (Attendance)(((int)Students[index].Mark + 1) % 3));
     // Each of the five labs has its own variant table; the board keeps earlier reports.
     public bool StartNextLab()
     {
@@ -78,9 +169,24 @@ internal sealed class ClassroomSession
             student.Lab = Lab;
             student.Variant = student.BaseVariant;
             student.ExtraVariants = 0;
+            student.Mark = Attendance.Unchecked;
         }
+        ResetPhones();
         Notice = $"Начата лабораторная № {Lab}. Варианты обновлены.";
         return true;
+    }
+    private void ResetPhones()
+    {
+        for (int i = 0; i < Students.Length; i++)
+        {
+            Student student = Students[i];
+            student.PhoneOnDesk = student.IsPresent && (i + Lab - 1) % 3 == 0;
+            student.PhoneInTray = student.IsPresent && !student.PhoneOnDesk;
+        }
+    }
+    public void RecordTrayCheck()
+    {
+        Notice = $"Телефонов в коробке: {TrayPhoneCount}.";
     }
     // Students put their phones away once the teacher walks the room.
     public int CountPhones()
@@ -101,12 +207,7 @@ internal sealed class ClassroomSession
     }
     public void CheckAttendance()
     {
-        int uncheckedCount = 0, mistakes = 0;
-        foreach (Student student in Students)
-        {
-            if (student.Mark == Attendance.Unchecked) uncheckedCount++;
-            else if ((student.Mark == Attendance.Present) != student.IsPresent) mistakes++;
-        }
+        var (uncheckedCount, mistakes) = AttendanceSummary;
         Notice = uncheckedCount > 0 ? $"Не отмечено: {uncheckedCount}. Проверьте все места."
             : mistakes > 0 ? $"Ошибок в журнале: {mistakes}. Сверьте места с Veyon."
             : "Журнал заполнен верно. Присутствующие проверены!";
@@ -128,16 +229,64 @@ internal sealed class ClassroomSession
         { Notice = "Сначала зафиксируйте экран этого ученика."; return false; }
         if (item.Reported)
         { Notice = "Это нарушение уже оформлено."; return false; }
-        if (item.Activity < 5 || item.Activity > 10)
+        if (!IsSuspicious(item.Activity))
         { Notice = "На снимке учебная деятельность. Оснований для замечания нет."; return false; }
+        ApplyPenalty(item);
+        return true;
+    }
+    public static bool IsSuspicious(int activity) => activity >= 5 && activity <= 10 || activity == 12;
+
+    // These are fictional classroom incidents, separate from captured computer screens.
+    public bool ReportClassroomEvent(int index, int kind, float time)
+    {
+        if (index < 0 || index >= Students.Length || !Students[index].IsPresent || kind < 0 || kind > 2)
+            return false;
+        if (kind == 0 && (index + 1) % 3 == 0) return false; // matches the avatar's hoodie
+        if (!classroomEvents.Add($"{Lab}:{index}:{kind}")) return false;
+        string reason = new[] { "Кофта с капюшоном", "Вход не с той ноги", "Шум в кабинете" }[kind];
+        var item = new Evidence(index, -1, 13, reason,
+            $"Лабораторная № {Lab}\n{Students[index].Name}\n{reason}\nДополнительный вариант назначен.", time, "Событие в кабинете", 0f);
+        ApplyPenalty(item);
+        return true;
+    }
+    private void ApplyPenalty(Evidence item)
+    {
         item.Reported = true;
+        item.ReportedLab = Lab;
         reports.Add(item);
+        submittedReports[Lab - 1] = false;
         Student student = Students[item.StudentIndex];
         student.HasRemark = true;
         student.ExtraVariants++;
         student.Variant += Students.Length;
         Notice = $"{student.Name}: замечание оформлено, назначен вариант {student.Variant}.";
-        return true;
+        AnnouncedStudent = item.StudentIndex;
+        Announcement = $"{student.Name}: {item.ActivityName}. Дополнительный вариант № {student.Variant}.";
+        string name = student.Name.Split(' ')[0];
+        var (line, key) = RemarkLine(item.Activity, item.ActivityName);
+        SpokenAnnouncement = $"{name}, {line} Дополнительный вариант.";
+        AnnouncementVoiceKey = key;
+        AnnouncementVersion++;
+    }
+    // Short, conversational remarks fit the four-second display better than reading a formal report aloud.
+    private static (string Line, string Key) RemarkLine(int activity, string reason)
+    {
+        switch (activity)
+        {
+            case 5: return ("работаем самостоятельно.", "ai");
+            case 6: return ("почту закрываем.", "mail");
+            case 7: return ("готовый код не копируем.", "copy");
+            case 8: return ("игру закрываем.", "game");
+            case 9: return ("не рисуем, работаем.", "drawing");
+            case 10: return ("приступайте к работе.", "idle");
+            case 12: return ("лабораторную нужно закончить.", "unfinished");
+            case 13:
+                if (reason == "Кофта с капюшоном") return ("капюшон снимите.", "hood");
+                if (reason == "Вход не с той ноги") return ("с другой ноги надо было.", "wrong_foot");
+                if (reason == "Шум в кабинете") return ("потише, пожалуйста.", "noise");
+                break;
+        }
+        return ("продолжаем работать.", "remark");
     }
     // The written remark is attached to one student and is shown only on that student's screen.
     public bool WriteNote(int index, string text)

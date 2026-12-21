@@ -8,6 +8,7 @@ using UnityEngine.InputSystem;
 public sealed class TeacherDesk : MonoBehaviour
 {
     [SerializeField] private Transform classroomRoot;
+    [SerializeField] private Transform phoneTrayPhones;
     [SerializeField] private MeshRenderer display;
     [SerializeField] private MeshRenderer indicator;
     [SerializeField] private MeshRenderer powerButton;
@@ -24,6 +25,7 @@ public sealed class TeacherDesk : MonoBehaviour
     [SerializeField] private Material chairMaterial;
     [SerializeField] private Material columnMaterial;
     [SerializeField] private Texture2D lockWallpaper;
+    [SerializeField] private AudioClip[] classroomMusic;
 
     private static readonly int PowerGlow = Shader.PropertyToID("_TeacherDeskPowerGlow");
     private static readonly int BootElapsed = Shader.PropertyToID("_TeacherDeskBootElapsed");
@@ -38,7 +40,6 @@ public sealed class TeacherDesk : MonoBehaviour
     private float homePitch;
     private Material buttonOff;
     private GUIStyle textStyle;
-    private GUIStyle badgeStyle;
     private Texture2D powerGlow;
     private Texture2D wallpaper;
     private bool ownsWallpaper;
@@ -51,6 +52,9 @@ public sealed class TeacherDesk : MonoBehaviour
     private bool focusOnMonitor;
     private bool hovered;
     private Vector2 powerCue;
+    private PhoneCountSequence phoneCount;
+    private RollCallSequence rollCall;
+    private ClassroomEvents classroomEvents;
 
     private void Awake()
     {
@@ -64,6 +68,13 @@ public sealed class TeacherDesk : MonoBehaviour
         classroomFurniture = TeacherDeskRoom.BuildClassroom(classroomRoot, deskWood, deskMetal, monitorCase, chairMaterial, columnMaterial,
             computerInterface.ScreenFont, out StudentComputer[] students);
         computerInterface.ConnectStudents(students);
+        phoneCount = new PhoneCountSequence(view, phoneTrayPhones, computerInterface.Session,
+            computerInterface.ScreenFont, computerInterface.RefreshJournal);
+        classroomEvents = new ClassroomEvents(computerInterface.Session, computerInterface.ScreenFont,
+            gameObject, computerInterface.RefreshJournal, classroomMusic);
+        rollCall = new RollCallSequence(view, students, computerInterface.Session, computerInterface.ScreenFont,
+            computerInterface.RefreshJournal, classroomEvents.CallStudent, classroomEvents.StopRollCallSpeech);
+        computerInterface.StartRollCall = rollCall.Start;
         powerGlow = CreatePowerGlow();
         toggleFocusAction = new InputAction("Переключить вид моноблока", InputActionType.Button, "<Keyboard>/escape");
         toggleFocusAction.performed += ToggleMonitorFocus;
@@ -90,6 +101,32 @@ public sealed class TeacherDesk : MonoBehaviour
 
         computerInterface.Tick();
 
+        phoneCount?.SyncLesson();
+        Vector2 pointer = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
+        bool rollWasActive = rollCall.Active;
+        bool overRollCall = !phoneCount.Active && mouse != null && rollCall.HandlePointer(pointer,
+            mouse.leftButton.wasPressedThisFrame, !computerInterface.Typing);
+        if (rollCall.Active) { rollCall.Tick(); rollCall.KeyboardInput(keyboard); }
+        bool overPhonePrompt = !overRollCall && !rollCall.Active && !rollWasActive && mouse != null && phoneCount.HandlePointer(pointer,
+            mouse.leftButton.wasPressedThisFrame, !computerInterface.Typing);
+        overPhonePrompt |= overRollCall;
+        classroomEvents?.Tick(phoneCount.Active || rollCall.Active || rollWasActive);
+        if (!overPhonePrompt && !rollCall.Active && !rollWasActive && phoneCount != null && !phoneCount.Active && mouse != null && classroomEvents != null)
+            overPhonePrompt = classroomEvents.HandlePointer(pointer, mouse.leftButton.wasPressedThisFrame, !computerInterface.Typing);
+        if (phoneCount.Active || rollCall.Active || rollWasActive)
+        {
+            if (phoneCount.Active) phoneCount.Tick();
+            hovered = false;
+            powerButton.sharedMaterial = buttonOff;
+            Shader.SetGlobalVector(PowerGlow, Vector4.zero);
+            wasBooting = booting;
+            if (booting) Shader.SetGlobalFloat(BootElapsed, now - (bootEnds - BootDuration));
+            display.sharedMaterial = booting ? screenBoot : screenOff;
+            indicator.sharedMaterial = powered ? indicatorOn : indicatorOff;
+            computerInterface.SetScreen(powered, booting);
+            return;
+        }
+
         if (!focusOnMonitor && keyboard != null && !computerInterface.Typing)
         {
             float step = 90f * Time.unscaledDeltaTime;
@@ -109,9 +146,8 @@ public sealed class TeacherDesk : MonoBehaviour
         Vector3 edge = view.WorldToScreenPoint(powerCuePoint.position);
         Vector3 button = view.WorldToScreenPoint(position);
         powerCue = new Vector2(edge.x, edge.y);
-        Vector2 pointer = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
         float hoverRadius = Mathf.Clamp(Screen.height * 0.04f, 18f, 42f);
-        hovered = mouse != null && view.pixelRect.Contains(pointer) &&
+        hovered = mouse != null && !overPhonePrompt && view.pixelRect.Contains(pointer) &&
             (IsNearPowerPoint(edge, pointer, hoverRadius) || IsNearPowerPoint(button, pointer, hoverRadius));
 
         if (hovered && mouse.leftButton.wasPressedThisFrame)
@@ -131,7 +167,7 @@ public sealed class TeacherDesk : MonoBehaviour
         display.sharedMaterial = booting ? screenBoot : screenOff;
         indicator.sharedMaterial = powered ? indicatorOn : indicatorOff;
         computerInterface.SetScreen(powered, booting);
-        if (mouse != null && view.pixelRect.Contains(pointer))
+        if (mouse != null && !overPhonePrompt && view.pixelRect.Contains(pointer))
             computerInterface.UpdatePointer(view.ScreenPointToRay(pointer), !hovered && mouse.leftButton.wasPressedThisFrame);
     }
 
@@ -168,6 +204,8 @@ public sealed class TeacherDesk : MonoBehaviour
 
     private void ToggleMonitorFocus(InputAction.CallbackContext _)
     {
+        if (rollCall != null && rollCall.Active) { rollCall.Cancel(); return; }
+        if (phoneCount != null && phoneCount.Active) return;
         if (computerInterface.Typing)
         {
             computerInterface.CancelTyping();
@@ -182,23 +220,23 @@ public sealed class TeacherDesk : MonoBehaviour
         if (Event.current.type != EventType.Repaint)
             return;
 
+        Vector2 pointer = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+        if (rollCall != null && rollCall.Active) { rollCall.Draw(pointer); return; }
+        if (phoneCount != null && phoneCount.Active)
+        {
+            phoneCount.Draw(pointer);
+            return;
+        }
+
         textStyle ??= new GUIStyle(GUI.skin.label)
         {
             fontSize = 14,
             alignment = TextAnchor.MiddleCenter,
             normal = { textColor = new Color32(233, 242, 249, 255) }
         };
-        badgeStyle ??= new GUIStyle(textStyle) { alignment = TextAnchor.MiddleLeft };
 
-        string status = powered
-            ? (Time.unscaledTime < bootEnds ? "Моноблок запускается" : "Моноблок включён")
-            : "Моноблок выключен";
-        float statusWidth = badgeStyle.CalcSize(new GUIContent(status)).x + 42f;
-        Panel(new Rect(16f, 16f, statusWidth, 34f), new Color32(17, 28, 39, 235));
-        Panel(new Rect(27f, 30f, 7f, 7f), powered ? new Color32(92, 226, 204, 255) : new Color32(165, 177, 184, 255));
-        GUI.Label(new Rect(42f, 16f, statusWidth - 26f, 34f), status, badgeStyle);
-
-        string controls = computerInterface.Typing
+        string controls = computerInterface.TypingNotebook ? "Блокнот · Enter — новая строка · Esc — выйти"
+            : computerInterface.Typing
             ? "Печатайте замечание   ·   Enter — отправить   ·   Esc — отмена"
             : focusOnMonitor ? "Esc — отойти от монитора" : "WASD — обзор   ·   ЛКМ — действие";
         if (powered && !wasBooting && !focusOnMonitor && !computerInterface.Typing)
@@ -207,6 +245,10 @@ public sealed class TeacherDesk : MonoBehaviour
         Rect controlsRect = new((Screen.width - controlsWidth) * 0.5f, Screen.height - 46f, controlsWidth, 30f);
         Panel(controlsRect, new Color32(17, 28, 39, 235));
         GUI.Label(controlsRect, controls, textStyle);
+
+        phoneCount?.Draw(pointer);
+        classroomEvents?.Draw(pointer);
+        rollCall?.Draw(pointer);
 
         if (!hovered)
             return;
@@ -226,6 +268,7 @@ public sealed class TeacherDesk : MonoBehaviour
 
     private void OnDestroy()
     {
+        classroomEvents?.Dispose();
         toggleFocusAction?.Dispose();
         Shader.SetGlobalVector(PowerGlow, Vector4.zero);
         if (classroomFurniture != null)

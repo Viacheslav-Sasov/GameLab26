@@ -47,6 +47,7 @@ internal static class TeacherDeskRoom
         GameObject layout = new("Мебель кабинета");
         layout.transform.SetParent(classroom, false);
         var computers = new System.Collections.Generic.List<StudentComputer>();
+        StudentComputer.ShuffleRoster();
 
         for (int i = 0; i < StudentMonitors.Length; i++)
         {
@@ -72,9 +73,10 @@ internal static class TeacherDeskRoom
             computers.Add(computer);
             computer.Observe(new StudentScreenView(screen, screenFont, Vector2.zero, new Vector2(640, 340), false));
 
+            Vector3 seat = ToUnityPoint(spec.SeatX, spec.SeatY, spec.SeatZ);
+            computer.SeatPosition = layout.transform.TransformPoint(new Vector3(seat.x, seat.y - 0.49f, seat.z));
             if (computer.IsPresent)
             {
-                Vector3 seat = ToUnityPoint(spec.SeatX, spec.SeatY, spec.SeatZ);
                 Transform seatRoot = new GameObject($"Рабочее место ученика {i + 1:00}").transform;
                 seatRoot.SetParent(layout.transform, false);
                 seatRoot.localPosition = new Vector3(seat.x, seat.y - 0.49f, seat.z);

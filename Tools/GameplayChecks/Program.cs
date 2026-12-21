@@ -24,6 +24,21 @@ internal static class Program
         session.CycleAttendance(1);
         Check(session.Students[1].Mark == ClassroomSession.Attendance.Unchecked, "Attendance cycles back to unchecked");
         Check(!session.Notice.Contains("верно"), "Editing invalidates validation message");
+        // Roll-call buttons must never mark a student automatically based on presence.
+        var rollCallNames = new string[15];
+        var rollCallPresence = new bool[15];
+        for (int i = 0; i < 15; i++) { rollCallNames[i] = "Student " + i; rollCallPresence[i] = i < 11; }
+        var rollCall = new ClassroomSession(rollCallNames, rollCallPresence);
+        Check(rollCall.AttendanceSummary == (15, 0) && !rollCall.AttendanceComplete, "The full roster begins unchecked");
+        for (int i = 0; i < 15; i++) rollCall.SetAttendance(i, ClassroomSession.Attendance.Present);
+        Check(rollCall.AttendanceSummary == (0, 4), "Roll call preserves wrong answers for validation");
+        for (int i = 11; i < 15; i++) rollCall.SetAttendance(i, ClassroomSession.Attendance.Absent);
+        Check(rollCall.AttendanceComplete, "Correct answers for the full roster complete roll call");
+        rollCall.CheckAttendance();
+        Check(rollCall.Notice.Contains("верно"), "Validated roll call updates journal notice");
+        rollCall.StartNextLab();
+        Check(rollCall.AttendanceSummary == (15, 0), "Each new lab requires a new roll call");
+
 
         Check(session.Capture(1, 1, 8, "Игра", "offline", 1) == null, "Absent student has no evidence");
         Check(!session.Report(null), "Report requires evidence");
@@ -59,10 +74,26 @@ internal static class Program
 
         // Phones left on desks can be counted; after the check they are put away.
         var phones = Session();
+        Check(phones.TrayPhoneCount == 1, "Only surrendered phones from present students are in the tray");
+        Check(!phones.Students[1].PhoneInTray, "An absent student cannot surrender a phone");
+        phones.RecordTrayCheck();
+        Check(phones.Notice.Contains("Телефонов в коробке: 1"), "Tray check reports the actual count");
         Check(phones.CountPhones() == 1, "Phones are counted for present students only");
         Check(phones.Notice.Contains("Телефоны на столах: 1") && phones.Notice.Contains("Иванов"), "Phone check names the owner");
         Check(phones.CountPhones() == 0, "Phones stay away after the check");
         Check(phones.Notice.Contains("убраны"), "Empty phone check is reported");
+        Check(phones.TrayPhoneCount == 1, "Clearing desks cannot magically put phones in the tray");
+        Check(phones.MissingPhoneCount == 1, "Absent students are excluded from the missing phone count");
+        int[] missingPhones = phones.AskMissingPhones();
+        Check(missingPhones.Length == 1 && missingPhones[0] == 0, "A student who hid a phone can still admit it");
+        Check(phones.TrayPhoneCount == 1, "Asking alone does not surrender a phone");
+        Check(phones.Notice.Contains("Иванов") && phones.Announcement.Contains("Кто не сдал"), "Question identifies missing owners and triggers speech");
+        Check(phones.SubmitMissingPhones() == 1 && phones.TrayPhoneCount == 2, "Surrender transfers the phone into the tray");
+        Check(phones.MissingPhoneCount == 0 && phones.AskMissingPhones().Length == 0, "No absent student is asked for a phone");
+        Check(phones.SubmitMissingPhones() == 0, "Surrender cannot duplicate phones");
+
+        Check(phones.StartNextLab() && phones.TrayPhoneCount == 1 && phones.Students[0].PhoneInTray,
+            "Students surrender phones again at the start of each lab");
 
         // Five labs: each lab keeps its own variant table, earlier reports stay on the board.
         var labs = Session();
@@ -93,6 +124,85 @@ internal static class Program
         Check(written.Students[0].Note == null, "The cleared remark disappears");
         Check(written.Students[0].ExtraVariants == 1, "The written remark is not another penalty");
 
-        Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, duplicates, five labs, phones, written remarks).");
+        // Every README classroom incident is actionable; absences and duplicates do not award penalties.
+        var events = Session();
+        Check(events.ReportClassroomEvent(0, 0, 5), "Hoodie incident can be reported");
+        Check(!events.ReportClassroomEvent(0, 0, 6), "Duplicate incident is rejected");
+        Check(!events.ReportClassroomEvent(1, 1, 6), "An absent student cannot enter");
+        Check(!events.ReportClassroomEvent(2, 0, 7), "A student wearing a sweatshirt cannot be penalized for a hoodie");
+        Check(events.ReportClassroomEvent(0, 1, 8), "Wrong-foot incident can be reported");
+        Check(events.ReportClassroomEvent(2, 2, 9), "Noise incident can be reported");
+        Check(events.Reports.Count == 3 && events.Students[0].ExtraVariants == 2 && events.Students[2].ExtraVariants == 1,
+            "Classroom incidents appear on the board and assign variants");
+        Check(events.AnnouncementVersion == 3 && events.AnnouncedStudent == 2 && events.Announcement.Contains("Шум", StringComparison.OrdinalIgnoreCase),
+            "A public announcement identifies the student and the incident");
+        Check(!events.Report(events.Capture(0, 20, 11, "Попытка сдачи", "Ошибка загрузки", 10)), "A submission attempt is legitimate work");
+        Check(events.Report(events.Capture(0, 21, 12, "Невыполнение", "0%", 11)), "Unfinished lab can be reported");
+        Check(!events.SubmitLessonReport(1, 2, 4), "Incorrect paperwork is rejected");
+        Check(events.SubmitLessonReport(2, 1, 4) && events.LessonReportSubmitted, "Correct paperwork is accepted");
+        Check(events.StartNextLab() && events.SubmittedReports == 1 && !events.LessonReportSubmitted,
+            "Paperwork is independent for each lab");
+        Check(events.ReportClassroomEvent(0, 0, 13), "A classroom incident may recur in a new lab");
+        Check(events.SubmitLessonReport(2, 1, 1) && events.SubmittedReports == 2, "Only reports from the current lab are counted");
+        Check(events.ReportClassroomEvent(0, 2, 14) && !events.LessonReportSubmitted, "A later incident invalidates outdated paperwork");
+
+        // The IDE appends real source text and distinguishes an abrupt paste from normal typing.
+        for (int lab = 1; lab <= 5; lab++)
+        {
+            string early = StudentCode.Build(lab, 4, false, 0f);
+            string middle = StudentCode.Build(lab, 4, false, .45f);
+            string complete = StudentCode.Build(lab, 4, false, 1f);
+            Check(middle.StartsWith(early, StringComparison.Ordinal) && complete.StartsWith(middle, StringComparison.Ordinal),
+                "Code is progressively appended, not replaced");
+            Check(complete.EndsWith("}", StringComparison.Ordinal) && complete.Contains("вариант 4"), "Complete code matches the lab and variant");
+            Check(StudentCode.Build(lab, 4, true, .17f).Length < early.Length &&
+                StudentCode.Build(lab, 4, true, .18f) == complete, "Copied solution appears all at once");
+        }
+        string colored = StudentCode.Highlight("int n = 42; // string example\nConsole.WriteLine(\"int 2\");");
+        Check(colored.Contains("<color=#9CAFFF>int</color>") && colored.Contains("<color=#B7D998>42</color>"), "Keywords and literals receive distinct syntax colors");
+        Check(colored.Contains("<color=#83A879>// string example</color>") && colored.Contains("<color=#F2B98D>\"int 2\"</color>"), "Comments and strings are kept intact");
+        Check(colored.Contains("<color=#70D2C3>Console</color>") && colored.Contains("<color=#E3D795>WriteLine</color>"), "Types and methods are highlighted");
+        Check(StudentCode.Status(0, 1f) == "Сборка успешна" && StudentCode.Status(7, .2f) == "Код вставлен из буфера", "Editor status reflects the activity");
+        var fullRoster = new ClassroomSession(new[] {"1","2","3","4","5","6","7","8","9","10","11","12","13"},
+            new[] {true,true,true,false,true,true,true,true,true,true,false,true,true});
+        var firstSchedule = new ClassroomEventPlan(fullRoster, 11);
+        var secondSchedule = new ClassroomEventPlan(fullRoster, 27);
+        var profiles = new System.Collections.Generic.HashSet<string>();
+        bool differs = false;
+        for (int lab = 1; lab <= 5; lab++)
+        {
+            var list = firstSchedule.ForLab(lab);
+            int[] kinds = new int[3];
+            float previousTime = -100;
+            var seen = new System.Collections.Generic.HashSet<(int,int)>();
+            foreach (var incident in list)
+            {
+                kinds[incident.Kind]++;
+                Check(fullRoster.Students[incident.Student].IsPresent, "Incidents only target present students");
+                Check(incident.Kind != 0 || (incident.Student+1)%3!=0, "Hoodie incident matches clothing");
+                Check(seen.Add((incident.Kind,incident.Student)), "No duplicate incident for same student and kind");
+                Check(incident.At-previousTime>=18, "Events do not overlap");
+                previousTime=incident.At;
+            }
+            Check(profiles.Add(string.Join(",",kinds)), "Each lesson has a distinct event profile");
+            var alternative=secondSchedule.ForLab(lab);
+            differs |= alternative.Count != list.Count || alternative[0].At != list[0].At || alternative[0].Student != list[0].Student;
+        }
+        Check(differs,"A different session seed changes schedule");
+        var calc = new DesktopCalculator();
+        foreach(string key in new[]{"1","2","+","5","="})calc.Press(key);
+        Check(calc.Display=="17","Calculator adds");
+        foreach(string key in new[]{"×","3","="})calc.Press(key);
+        Check(calc.Display=="51","Calculator chains");
+        foreach(string key in new[]{"÷","0","="})calc.Press(key);
+        Check(calc.Display=="Ошибка","Calculator handles division by zero");
+        foreach(string key in new[]{"C","2",".","5","−","1","="})calc.Press(key);
+        Check(calc.Display=="1.5","Calculator parses decimals");
+        var archive = Session();
+        var shot = archive.Capture(0, 1, 5, "ИИ", "test", 1);
+        Check(archive.CapturedScreens.Count==1 && archive.CapturedScreens[0]==shot,"Archive includes unreported evidence");
+        archive.Report(shot);
+        Check(archive.CapturedScreens.Count==1 && archive.CapturedScreens[0].Reported,"Archive preserves status without duplicate");
+        Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, five labs, phones, classroom events, paperwork, code editor, random events, desktop apps).");
     }
 }
