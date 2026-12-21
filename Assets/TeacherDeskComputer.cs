@@ -50,16 +50,15 @@ public sealed class TeacherDeskComputer : MonoBehaviour
         veyonTask = ComputerUI.Panel(desktop.transform, "Открыть Veyon", new Vector2(322, 454), new Vector2(150, 44), Slate);
         Text label = ComputerUI.Label(veyonTask.transform, ScreenFont, "Veyon", new Vector2(6, 2), new Vector2(138, 40), 24, Color.white);
         label.alignment = TextAnchor.MiddleCenter;
-        string[] names = new string[students.Length];
-        bool[] present = new bool[students.Length];
+        string[] names = System.Array.ConvertAll(StudentComputer.Roster, entry => entry.Name);
+        bool[] present = new bool[names.Length];
         for (int i = 0; i < students.Length; i++)
         {
-            names[i] = students[i].StudentName;
             present[i] = students[i].IsPresent;
         }
         ClassroomSession session = new ClassroomSession(names, present);
         for (int i = 0; i < students.Length; i++) students[i].Record = session.Students[i];
-        journal = new ClassroomJournal(sectionPages, ScreenFont, session);
+        journal = new ClassroomJournal(sectionPages, ScreenFont, session, students.Length);
         veyon = new VeyonMonitor(desktop.transform, ScreenFont, students, session);
     }
 
@@ -150,6 +149,11 @@ public sealed class TeacherDeskComputer : MonoBehaviour
         browserTask.color = overTask ? Muted : Slate;
         minimizeButton.color = overMinimize ? Muted : Slate;
         closeButton.color = overClose ? new Color32(155, 52, 60, 255) : Slate;
+        if (browserVisible && selectedSection == 0 && surface.rect.Contains(point) && !pressed)
+        {
+            float wheel = UnityEngine.InputSystem.Mouse.current.scroll.ReadValue().y;
+            if (wheel != 0) journal?.Turn(wheel < 0 ? 1 : -1);
+        }
         if (!pressed)
             return;
 

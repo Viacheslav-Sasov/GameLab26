@@ -22,10 +22,16 @@ internal sealed class ClassroomJournal
     private readonly Text snapshotCaption;
     private readonly Image closeSnapshot;
     private int boardPage;
+    private int snapshotIndex;
+    private readonly Text pageNumber, photoNumber;
+    private readonly Image newer, older;
     private static readonly Color32 Ink = new(35, 64, 88, 255);
 
-    public ClassroomJournal(GameObject[] pages, Font font, ClassroomSession session)
+    private readonly int computerCount;
+
+    public ClassroomJournal(GameObject[] pages, Font font, ClassroomSession session, int computerCount)
     {
+        this.computerCount = computerCount;
         this.session = session;
         attendanceButtons = new RectTransform[session.Students.Length];
         attendanceLabels = new Text[session.Students.Length];
@@ -41,8 +47,10 @@ internal sealed class ClassroomJournal
             if (i == 1) variantHeading = heading;
             notices[i] = ComputerUI.Label(panels[i], font, "", new Vector2(14, 212), new Vector2(872, 26), 19, Ink);
         }
-        previous = Button(panels[0], font, "←", new Vector2(770, 4), new Vector2(56, 32), 22);
-        next = Button(panels[0], font, "→", new Vector2(836, 4), new Vector2(56, 32), 22);
+        previous = Button(panels[0], font, "Назад", new Vector2(570, 4), new Vector2(100, 34), 19);
+        pageNumber = ComputerUI.Label(panels[0], font, "", new Vector2(670, 4), new Vector2(116, 34), 19, Ink);
+        pageNumber.alignment = TextAnchor.MiddleCenter;
+        next = Button(panels[0], font, "Далее", new Vector2(786, 4), new Vector2(100, 34), 19);
         for (int i = 0; i < boardLabels.Length; i++)
         {
             RectTransform card = ComputerUI.Panel(panels[0], "Замечание", new Vector2(14 + (i % 2) * 446, 42 + (i / 2) * 84), new Vector2(428, 80), Color.white).rectTransform;
@@ -53,18 +61,23 @@ internal sealed class ClassroomJournal
         snapshotCaption = ComputerUI.Label(snapshotPanel, font, "", new Vector2(14, 6), new Vector2(690, 34), 25, Ink);
         closeSnapshot = Button(snapshotPanel, font, "← К замечаниям", new Vector2(724, 6), new Vector2(162, 34), 20);
         snapshotScreen = new StudentScreenView(snapshotPanel, font, new Vector2(14, 46), new Vector2(620, 184), false);
+        newer = Button(snapshotPanel, font, "Предыдущий", new Vector2(660, 66), new Vector2(210, 38), 20);
+        photoNumber = ComputerUI.Label(snapshotPanel, font, "", new Vector2(660, 106), new Vector2(210, 38), 20, Ink);
+        photoNumber.alignment = TextAnchor.MiddleCenter;
+        older = Button(snapshotPanel, font, "Следующий", new Vector2(660, 146), new Vector2(210, 38), 20);
         snapshotPanel.gameObject.SetActive(false);
         check = Button(panels[2], font, "Проверить журнал", new Vector2(372, 4), new Vector2(220, 34), 19);
         phones = Button(panels[2], font, "Пересчитать телефоны", new Vector2(602, 4), new Vector2(284, 34), 19);
         nextLab = Button(panels[1], font, "Начать лабораторную", new Vector2(620, 4), new Vector2(266, 34), 18);
         nextLabLabel = nextLab.GetComponentInChildren<Text>();
+        int rows = (session.Students.Length + 1) / 2;
         for (int i = 0; i < session.Students.Length; i++)
         {
-            Vector2 position = new Vector2(14 + (i / 7) * 446, 42 + (i % 7) * 23);
-            Image row = Button(panels[2], font, "", position, new Vector2(428, 22), 18);
+            Vector2 position = new Vector2(14 + (i / rows) * 446, 42 + (i % rows) * 21);
+            Image row = Button(panels[2], font, "", position, new Vector2(428, 20), 16);
             attendanceButtons[i] = row.rectTransform;
             attendanceLabels[i] = row.GetComponentInChildren<Text>();
-            variantLabels[i] = ComputerUI.Label(panels[1], font, "", position, new Vector2(428, 22), 18, Ink);
+            variantLabels[i] = ComputerUI.Label(panels[1], font, "", position, new Vector2(428, 20), 16, Ink);
         }
         Refresh();
     }
@@ -93,20 +106,21 @@ internal sealed class ClassroomJournal
             if (snapshotPanel.gameObject.activeSelf)
             {
                 if (Contains(closeSnapshot.rectTransform, point)) snapshotPanel.gameObject.SetActive(false);
+                else if (Contains(newer.rectTransform, point)) Turn(-1);
+                else if (Contains(older.rectTransform, point)) Turn(1);
                 return;
             }
-            if (Contains(previous.rectTransform, point)) boardPage = Mathf.Max(0, boardPage - 1);
-            else if (Contains(next.rectTransform, point)) boardPage = Mathf.Min(Mathf.Max(0, (session.Reports.Count - 1) / 4), boardPage + 1);
+            if (Contains(previous.rectTransform, point)) { Turn(-1); return; }
+            else if (Contains(next.rectTransform, point)) { Turn(1); return; }
             else
             {
                 for (int i = 0; i < boardCards.Length; i++)
                 {
                     int index = ReportIndex(i);
                     if (index < 0 || !Contains(boardCards[i], point)) continue;
-                    ClassroomSession.Evidence item = session.Reports[index];
-                    snapshotCaption.text = $"{session.Students[item.StudentIndex].Name}  ·  {item.ActivityName}  ·  {item.CapturedAt:0} с";
-                    snapshotScreen.ShowEvidence(item);
+                    snapshotIndex = index;
                     snapshotPanel.gameObject.SetActive(true);
+                    Refresh();
                     return;
                 }
             }
@@ -114,14 +128,40 @@ internal sealed class ClassroomJournal
         Refresh();
     }
 
+    private int LastPage => Mathf.Max(0, (session.Reports.Count - 1) / boardCards.Length);
+
+    public void Turn(int direction)
+    {
+        if (snapshotPanel.gameObject.activeSelf)
+            snapshotIndex = Mathf.Clamp(snapshotIndex - direction, 0, session.Reports.Count - 1);
+        else
+            boardPage = Mathf.Clamp(boardPage + direction, 0, LastPage);
+        Refresh();
+    }
+
     public void Refresh()
     {
+        int count = session.Reports.Count;
+        if (snapshotPanel.gameObject.activeSelf)
+        {
+            var item = session.Reports[snapshotIndex];
+            boardPage = (count - 1 - snapshotIndex) / boardCards.Length;
+            snapshotCaption.text = $"{session.Students[item.StudentIndex].Name}  ·  {item.ActivityName}  ·  {item.CapturedAt:0} с";
+            snapshotScreen.ShowEvidence(item);
+            photoNumber.text = $"{count - snapshotIndex} / {count}";
+            newer.gameObject.SetActive(snapshotIndex < count - 1);
+            older.gameObject.SetActive(snapshotIndex > 0);
+        }
+        pageNumber.text = $"{boardPage + 1} / {LastPage + 1}";
+        previous.gameObject.SetActive(boardPage > 0);
+        next.gameObject.SetActive(boardPage < LastPage);
         for (int i = 0; i < session.Students.Length; i++)
         {
             ClassroomSession.Student student = session.Students[i];
             string mark = student.Mark == ClassroomSession.Attendance.Present ? "Присутствует"
                 : student.Mark == ClassroomSession.Attendance.Absent ? "Отсутствует" : "Не проверен";
-            attendanceLabels[i].text = $"ПК-{i + 1:00}  {student.Name}  ·  {mark}";
+            string station = i < computerCount ? $"ПК-{i + 1:00}" : "Без ПК";
+            attendanceLabels[i].text = $"{station}  {student.Name}  ·  {mark}";
             variantLabels[i].text = $"{student.Name}  ·  вариант {student.Variant}  ·  доп.: {student.ExtraVariants}";
         }
         foreach (Text notice in notices) notice.text = session.Notice;

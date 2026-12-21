@@ -54,7 +54,10 @@ internal sealed class VeyonMonitor
             Vector2 position = new Vector2((i % 5) * 176, (i / 5) * 106);
             RectTransform tile = ComputerUI.Panel(grid, students[i].ComputerName, position, new Vector2(168, 100), Color.white).rectTransform;
             tiles[i] = tile;
-            ComputerUI.Label(tile, font, students[i].ComputerName, new Vector2(6, 2), new Vector2(156, 22), 16, new Color32(35, 64, 88, 255));
+            Text caption = ComputerUI.Label(tile, font, students[i].ComputerName, new Vector2(6, 2), new Vector2(156, 22), 16, new Color32(35, 64, 88, 255));
+            caption.resizeTextForBestFit = true;
+            caption.resizeTextMinSize = 10;
+            caption.resizeTextMaxSize = 16;
             StudentScreenView screen = new(tile, font, new Vector2(4, 26), new Vector2(160, 70), true);
             students[i].Observe(screen);
         }

@@ -7,11 +7,11 @@ public sealed class StudentComputer : MonoBehaviour
 {
     public static readonly string[] Activities = {
         "Лабораторная", "Методичка", "Отчёт", "Сдача работы", "Таблица вариантов",
-        "ИИ-помощник", "Почта", "Готовый код", "Онлайн-игра", "Рисование", "Безделье"
+        "ИИ-помощник", "Почта", "Готовый код", "Онлайн-игра", "Баловство", "Безделье"
     };
     private static readonly string[] Applications = {
         "IDE · Program.cs", "Методичка.pdf", "Отчёт.docx", "Google Classroom", "Варианты · Таблица",
-        "AI Chat", "Входящие · Почта", "IDE · Solution.cs", "Snake Online", "Paint", "Рабочий стол"
+        "Google · ИИ", "Входящие · Почта", "IDE · Solution.cs", "Snake Online", "Баловство", "Рабочий стол"
     };
     public int Number { get; private set; }
     public int Activity { get; private set; }
@@ -19,14 +19,32 @@ public sealed class StudentComputer : MonoBehaviour
     public int Revision { get; private set; }
     public bool IsPresent => Number != 4 && Number != 11;
     internal ClassroomSession.Student Record { get; set; }
-    public string StudentName => Names[(Number - 1) % Names.Length];
+    public string StudentName => Roster[Number - 1].Name;
+    internal bool UsesLongHair => Roster[Number - 1].LongHair;
     public string ComputerName => $"ПК-{Number:00} · {StudentName}";
-    public string Application => Applications[Activity];
+    public string Application => Activity == 4
+        ? $"ЛР №{LabNumber} · Вариант {Record?.Variant ?? Number}"
+        : Applications[Activity];
     public string ActivityName => Activities[Activity];
     private int LabNumber => Record?.Lab ?? 1;
     private string LabTask => LabTasks[Mathf.Clamp(LabNumber - 1, 0, LabTasks.Length - 1)];
     private static readonly string[] LabTasks = { "Обработка массива", "Строки и файлы", "Классы и объекты", "Коллекции", "Итоговая работа" };
-    private static readonly string[] Names = { "Иванов", "Петрова", "Смирнов", "Соколова", "Кузнецов", "Попова", "Волков", "Морозова", "Лебедев", "Новикова", "Орлов", "Фёдорова", "Зайцев" };
+    internal static readonly (string Name, bool LongHair)[] Roster =
+    {
+        ("Шинкарёва Софья", true),
+        ("Молош Кирилл", false),
+        ("Найдун Богдан", false),
+        ("Наумик Диана", true),
+        ("Пицевич Роман", false),
+        ("Поляков Глеб", false),
+        ("Прутков Ян", false),
+        ("Пунтус Кирилл", false),
+        ("Сасов Вячеслав", false),
+        ("Тарасик Дарья", true),
+        ("Федай Захар", false),
+        ("Чинокалов Евгений", false),
+        ("Шавлюк Егор", false)
+    };
     private readonly List<StudentScreenView> views = new();
     private System.Random random;
     private float remaining;
@@ -37,7 +55,8 @@ public sealed class StudentComputer : MonoBehaviour
     {
         Number = number;
         random = new System.Random(number * 7919);
-        ChangeActivity((number - 1) % Activities.Length);
+        int initial = (number - 1) % Activities.Length;
+        ChangeActivity(initial == 9 ? 2 : initial);
     }
 
     internal void Observe(StudentScreenView screen)
@@ -60,9 +79,11 @@ public sealed class StudentComputer : MonoBehaviour
         remaining -= Time.deltaTime;
         if (remaining <= 0f)
         {
-            // Productive work remains common, but students occasionally get distracted.
-            int next = random.Next(100) < 60 ? random.Next(5) : random.Next(5, Activities.Length);
-            if (next == Activity) next = (next + 1) % Activities.Length;
+            int roll = random.Next(1000);
+            // 0.5% for mischief, 18% for other distractions, 81.5% for coursework.
+            int next = roll < 815 ? random.Next(5) : roll < 995 ? random.Next(5, 10) : 9;
+            if (roll < 995 && next == 9) next = 10;
+            if (next == Activity) next = (Activity + 1) % 5;
             ChangeActivity(next);
         }
         Progress = 1f - remaining / duration;
@@ -100,12 +121,80 @@ public sealed class StudentComputer : MonoBehaviour
 // The same UI renderer is used on desks, in the overview and in the enlarged view.
 internal sealed class StudentScreenView
 {
+    // Visible desktop area in source pixels, excluding remote-access and account bars.
+    private sealed class Frame
+    {
+        private readonly string path;
+        private readonly int top, bottom, right;
+        private Texture2D texture;
+        public Frame(string name, int top, int bottom, int right = 0)
+        {
+            path = "StudentScreens/" + name;
+            this.top = top;
+            this.bottom = bottom;
+            this.right = right;
+        }
+
+        public bool Display(RawImage image, Vector2 area)
+        {
+            if (!texture) texture = Resources.Load<Texture2D>(path);
+            if (!texture) return false;
+            Vector2 size = new(texture.width - right, texture.height - top - bottom);
+            image.texture = texture;
+            image.uvRect = new Rect(0, (float)bottom / texture.height, size.x / texture.width, size.y / texture.height);
+            size *= Mathf.Min(area.x / size.x, area.y / size.y);
+            image.rectTransform.sizeDelta = size;
+            image.rectTransform.anchoredPosition = new Vector2((area.x - size.x) / 2, (size.y - area.y) / 2);
+            return true;
+        }
+    }
+
+    private static readonly Frame[] Ai =
+    {
+        new("AiPrompt", 24, 28), new("AiReport", 47, 0, 57), new("AiSpec", 25, 0),
+        new("AiUml", 46, 34), new("AiPayment", 23, 26), new("AiAgile", 16, 19)
+    };
+    private static readonly Frame[] Mischief =
+    {
+        new("Memes", 29, 33), new("Tower", 53, 28), new("Cars", 46, 28),
+        new("House", 53, 28), new("Paint", 23, 27),
+        new("Fun1", 84, 44), new("Fun2", 28, 44), new("Fun3", 84, 44)
+    };
+
+    private static Frame[] Series(string prefix, int count, int top)
+    {
+        var frames = new Frame[count];
+        for (int i = 0; i < count; i++)
+            frames[i] = new Frame(prefix + (i + 1), top, 44);
+        return frames;
+    }
+
+    private static readonly Frame[] Lab = Series("Lab", 21, 28);
+    private static readonly Frame[] Manual = Series("Manual", 6, 84);
+    private static readonly Frame[] Report = Series("Report", 2, 40);
+    private static readonly Frame[] Submit = Series("Submit", 6, 84);
+    private static readonly Frame[] Variants = Series("Variants", 3, 84);
+    private static readonly Frame[] Mail = Series("Mail", 2, 84);
+    private static readonly Frame[] Solution = Series("Solution", 7, 28);
+    private static readonly Frame[] Games = Series("Games", 4, 84);
+    private readonly RawImage desktop;
+
+    // Evidence stores the same station and revision as the live view.
+    private static Frame SelectFrame(int activity, int station, int revision)
+    {
+        Frame[] frames = activity switch
+        {
+            0 => Lab, 1 => Manual, 2 => Report, 3 => Submit, 4 => Variants,
+            5 => Ai, 6 => Mail, 7 => Solution, 8 => Games, 9 => Mischief,
+            _ => null
+        };
+        return frames == null ? null : frames[(station + revision - 2) % frames.Length];
+    }
+
     public RectTransform Root { get; }
     private readonly bool compact;
     private readonly Text title;
     private readonly Text content;
-    private readonly Text status;
-    private readonly Image progress;
     private readonly Image noteFrame;
     private readonly Text noteTitle;
     private readonly Text noteBody;
@@ -117,23 +206,21 @@ internal sealed class StudentScreenView
         {
             title = ComputerUI.Label(Root, font, "", new Vector2(5, 2), new Vector2(size.x - 10, 18), 13, Color.white);
             content = ComputerUI.Label(Root, font, "", new Vector2(6, 20), new Vector2(size.x - 12, size.y - 42), 11, new Color32(191, 218, 229, 255));
-            status = ComputerUI.Label(Root, font, "", new Vector2(5, size.y - 20), new Vector2(size.x - 10, 18), 11, new Color32(119, 218, 188, 255));
-            progress = ComputerUI.Panel(Root, "Ход занятия", new Vector2(0, size.y - 3), new Vector2(size.x, 3), new Color32(86, 188, 164, 255));
         }
         else if (size.y >= 260f)
         {
             title = ComputerUI.Label(Root, font, "", new Vector2(10, 6), new Vector2(size.x - 20, 38), 30, Color.white);
             content = ComputerUI.Label(Root, font, "", new Vector2(12, 46), new Vector2(size.x - 24, size.y - 92), 25, new Color32(191, 218, 229, 255));
-            status = ComputerUI.Label(Root, font, "", new Vector2(10, size.y - 42), new Vector2(size.x - 20, 32), 20, new Color32(119, 218, 188, 255));
-            progress = ComputerUI.Panel(Root, "Ход занятия", new Vector2(0, size.y - 4), new Vector2(size.x, 4), new Color32(86, 188, 164, 255));
         }
         else
         {
             title = ComputerUI.Label(Root, font, "", new Vector2(8, 3), new Vector2(size.x - 16, 28), 23, Color.white);
             content = ComputerUI.Label(Root, font, "", new Vector2(10, 32), new Vector2(size.x - 20, size.y - 64), 20, new Color32(191, 218, 229, 255));
-            status = ComputerUI.Label(Root, font, "", new Vector2(8, size.y - 31), new Vector2(size.x - 16, 26), 17, new Color32(119, 218, 188, 255));
-            progress = ComputerUI.Panel(Root, "Ход занятия", new Vector2(0, size.y - 3), new Vector2(size.x, 3), new Color32(86, 188, 164, 255));
         }
+
+        desktop = ComputerUI.Rect(Root, "Рабочий стол", Vector2.zero, size).gameObject.AddComponent<RawImage>();
+        desktop.raycastTarget = false;
+        desktop.enabled = false;
 
         // The written remark lives in a frame on this single screen only.
         Vector2 framePosition;
@@ -172,22 +259,27 @@ internal sealed class StudentScreenView
     }
     public void Refresh(StudentComputer state)
     {
-        Draw(state.IsPresent ? state.Application : "Нет подключения", state.Content(),
-            state.IsPresent ? state.ActivityName : "Рабочее место пустует", state.IsPresent ? state.Progress : 0f,
+        Draw(state.IsPresent ? state.Application : "Нет подключения", state.Content(), state.Activity,
+            state.IsPresent ? SelectFrame(state.Activity, state.Number, state.Revision) : null,
             state.IsPresent ? state.Record?.Note : null);
     }
 
     public void ShowEvidence(ClassroomSession.Evidence snapshot)
     {
-        Draw(snapshot.Application, snapshot.Content, snapshot.ActivityName, snapshot.Progress);
+        Draw(snapshot.Application, snapshot.Content, snapshot.Activity,
+            SelectFrame(snapshot.Activity, snapshot.StudentIndex + 1, snapshot.Revision));
     }
 
-    private void Draw(string application, string body, string activity, float completion, string note = null)
+    private void Draw(string application, string body, int activity, Frame frame, string note = null)
     {
+        float header = activity == 4 ? title.rectTransform.sizeDelta.y - title.rectTransform.anchoredPosition.y : 0f;
+        bool showDesktop = frame != null && frame.Display(desktop, Root.sizeDelta - Vector2.up * header);
+        if (showDesktop) desktop.rectTransform.anchoredPosition -= Vector2.up * header;
+        desktop.enabled = showDesktop;
+        title.enabled = !showDesktop || activity == 4;
+        content.enabled = !showDesktop;
         title.text = application;
         content.text = body;
-        status.text = activity;
-        progress.rectTransform.sizeDelta = new Vector2(Root.sizeDelta.x * completion, progress.rectTransform.sizeDelta.y);
         ShowNote(note);
     }
 
@@ -199,7 +291,6 @@ internal sealed class StudentScreenView
         noteBody.gameObject.SetActive(!compact);
         noteBody.text = compact ? "" : note;
         noteFrame.rectTransform.SetAsLastSibling();
-        progress.rectTransform.SetAsLastSibling();
     }
 }
 
