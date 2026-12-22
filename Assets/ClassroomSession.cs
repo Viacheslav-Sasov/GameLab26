@@ -138,6 +138,7 @@ internal sealed class ClassroomSession
             AnnouncedStudent = -1; AnnouncementVersion++;
             Notice = "Не сдали телефоны: " + string.Join(", ", names) + ".";
         }
+        else Notice = $"Все телефоны сданы. В коробке: {TrayPhoneCount}.";
         return missing.ToArray();
     }
     public int SubmitMissingPhones()
@@ -149,7 +150,9 @@ internal sealed class ClassroomSession
             student.PhoneOnDesk = false; student.PhoneInTray = true; count++;
         }
         PhonesSurrendered += count;
-        Notice = $"Телефоны сдали: {count}. В коробке: {TrayPhoneCount}.";
+        Notice = count == 0
+            ? $"Телефоны уже сданы. В коробке: {TrayPhoneCount}."
+            : $"Телефоны сдали: {count}. В коробке: {TrayPhoneCount}.";
         return count;
     }
     public int TrayPhoneCount

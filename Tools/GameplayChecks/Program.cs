@@ -89,8 +89,9 @@ internal static class Program
         Check(phones.TrayPhoneCount == 1, "Asking alone does not surrender a phone");
         Check(phones.Notice.Contains("Иванов") && phones.Announcement.Contains("Кто не сдал"), "Question identifies missing owners and triggers speech");
         Check(phones.SubmitMissingPhones() == 1 && phones.TrayPhoneCount == 2, "Surrender transfers the phone into the tray");
-        Check(phones.MissingPhoneCount == 0 && phones.AskMissingPhones().Length == 0, "No absent student is asked for a phone");
-        Check(phones.SubmitMissingPhones() == 0, "Surrender cannot duplicate phones");
+        Check(phones.MissingPhoneCount == 0 && phones.AskMissingPhones().Length == 0 && phones.Notice.Contains("Все телефоны сданы"),
+            "No absent student is asked for a phone and the empty list is reported");
+        Check(phones.SubmitMissingPhones() == 0 && phones.Notice.Contains("уже сданы"), "Surrender cannot duplicate phones");
 
         Check(phones.StartNextLab() && phones.TrayPhoneCount == 1 && phones.Students[0].PhoneInTray,
             "Students surrender phones again at the start of each lab");
