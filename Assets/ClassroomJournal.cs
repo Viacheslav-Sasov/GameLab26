@@ -238,7 +238,7 @@ internal sealed class ClassroomJournal
                 }
                 else for (int i = 0; i < 3; i++)
                 {
-                    int max = i < 2 ? session.Students.Length : session.Reports.Count + 20;
+                    int max = i < 2 ? session.Students.Length : session.CurrentLabIncidentCount;
                     if (Contains(minus[i].rectTransform, point)) { draftCounts[i] = Mathf.Max(0, draftCounts[i] - 1); formDirty = true; }
                     if (Contains(plus[i].rectTransform, point)) { draftCounts[i] = Mathf.Min(max, draftCounts[i] + 1); formDirty = true; }
                 }
