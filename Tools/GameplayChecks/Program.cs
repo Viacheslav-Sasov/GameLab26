@@ -342,6 +342,20 @@ internal static class Program
               StudentActivityRules.IsSuspicious(5) && StudentActivityRules.IsSuspicious(12) &&
               !StudentActivityRules.IsSuspicious(11),
             "Productive and suspicious activities are classified consistently");
+        var durationRandom = new Random(77);
+        float minDuration = float.MaxValue, maxDuration = float.MinValue;
+        for (int step = 0; step < 1000; step++)
+        {
+            float duration = StudentActivityRules.Duration(durationRandom);
+            Check(duration >= StudentActivityRules.MinDuration && duration <= StudentActivityRules.MaxDuration,
+                "Activity duration stays within the configured interval");
+            if (duration < minDuration) minDuration = duration;
+            if (duration > maxDuration) maxDuration = duration;
+        }
+        Check(minDuration < 24f && maxDuration > 43f && maxDuration - minDuration > 18f,
+            "Activity durations vary across the whole interval");
+        Check(Math.Abs(StudentActivityRules.Duration(new Random(5)) - StudentActivityRules.Duration(new Random(5))) < 0.0001f,
+            "Activity duration is deterministic for the same random seed");
 
         Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, five labs, phones, classroom events, paperwork, code editor, random events, desktop apps).");
     }

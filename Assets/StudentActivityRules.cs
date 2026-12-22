@@ -6,6 +6,7 @@ internal static class StudentActivityRules
     internal const int ActivityCount = 13;
     internal const int AttemptSubmit = 11;
     internal const int Unfinished = 12;
+    internal const float MinDuration = 22f, MaxDuration = 45f;
 
     internal static bool IsProductive(int activity) =>
         (activity >= 0 && activity <= 4) || activity == AttemptSubmit;
@@ -37,4 +38,7 @@ internal static class StudentActivityRules
         if (next == current) next = (current + 1) % 5;
         return next;
     }
+
+    internal static float Duration(Random random) =>
+        MinDuration + (float)random.NextDouble() * (MaxDuration - MinDuration);
 }

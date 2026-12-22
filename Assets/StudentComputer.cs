@@ -85,7 +85,7 @@ public sealed class StudentComputer : MonoBehaviour
     {
         Revision++;
         Activity = activity;
-        duration = remaining = 22f + (float)random.NextDouble() * 23f;
+        duration = remaining = StudentActivityRules.Duration(random);
         Progress = 0f;
     }
 
