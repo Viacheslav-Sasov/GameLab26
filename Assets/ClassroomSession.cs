@@ -74,6 +74,11 @@ internal sealed class ClassroomSession
     }
     public bool SubmitLessonReport(int present, int absent, int incidents)
     {
+        if (submittedReports[Lab - 1])
+        {
+            Notice = $"Отчёт по лабораторной № {Lab} уже принят.";
+            return true;
+        }
         int actualPresent = 0, actualIncidents = 0;
         foreach (Student student in Students) if (student.IsPresent) actualPresent++;
         foreach (Evidence report in reports) if (report.ReportedLab == Lab) actualIncidents++;

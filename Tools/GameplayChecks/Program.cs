@@ -140,6 +140,8 @@ internal static class Program
         Check(events.Report(events.Capture(0, 21, 12, "Невыполнение", "0%", 11)), "Unfinished lab can be reported");
         Check(!events.SubmitLessonReport(1, 2, 4), "Incorrect paperwork is rejected");
         Check(events.SubmitLessonReport(2, 1, 4) && events.LessonReportSubmitted, "Correct paperwork is accepted");
+        Check(events.SubmitLessonReport(0, 0, 0) && events.LessonReportSubmitted && events.SubmittedReports == 1 &&
+              events.Notice.Contains("уже принят"), "Accepted report cannot be revoked by a wrong repeated submission");
         Check(events.StartNextLab() && events.SubmittedReports == 1 && !events.LessonReportSubmitted,
             "Paperwork is independent for each lab");
         Check(events.ReportClassroomEvent(0, 0, 13), "A classroom incident may recur in a new lab");
