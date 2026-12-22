@@ -29,7 +29,7 @@ public sealed class TeacherDesk : MonoBehaviour
     private static readonly int BootElapsed = Shader.PropertyToID("_TeacherDeskBootElapsed");
     private const float BootDuration = 2.2f;
     private const float FocusDuration = 0.5f;
-    private const float FocusDistance = 0.79f;
+    private const float FocusFill = 0.88f;
     private Camera view;
     private InputAction toggleFocusAction;
     private GameObject classroomFurniture;
@@ -149,7 +149,12 @@ public sealed class TeacherDesk : MonoBehaviour
         }
 
         Transform screen = display.transform;
-        Vector3 targetPosition = screen.position - screen.forward * FocusDistance;
+        // Fit the whole monitor and leave room for the power status and control hints.
+        Vector3 size = Vector3.Scale(display.localBounds.size, screen.lossyScale);
+        float heightFill = Mathf.Clamp(1f - 108f / Mathf.Max(1, view.pixelHeight), 0.55f, FocusFill);
+        float fitHeight = Mathf.Max(size.y / heightFill, size.x / (view.aspect * FocusFill));
+        float distance = size.z * 0.5f + fitHeight / (2f * Mathf.Tan(view.fieldOfView * Mathf.Deg2Rad * 0.5f));
+        Vector3 targetPosition = screen.position - screen.forward * distance;
         Quaternion targetRotation = Quaternion.LookRotation(screen.forward, screen.up);
         Transform parent = transform.parent;
         if (parent != null)

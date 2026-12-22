@@ -50,7 +50,7 @@ internal sealed partial class StudentAvatar
             if (hadPhone && !record.PhoneOnDesk) putAway = 1.65f;
             if (record.ExtraVariants > lastPenalty || (record.Note != null && record.Note != lastNote))
                 reaction = 2.8f;
-            if (lastLab != 0 && record.Lab != lastLab) labChange = 2f;
+            if (record.Lab > 0 && record.Lab != lastLab) labChange = 2f;
             lastPenalty = record.ExtraVariants;
             lastLab = record.Lab;
             lastNote = record.Note;
@@ -169,6 +169,18 @@ internal sealed partial class StudentAvatar
             l = home + Vector3.left * .12f;
         }
 
+        bool locked = computer.Record?.Locked == true;
+        if (locked)
+        {
+            type = click = 0;
+            lean = -5;
+            yaw = 10 * glance;
+            pitch = 2;
+            roll = 0;
+            l = lap;
+            r = new(.18f, .61f, .145f);
+            rightRotation = Quaternion.identity;
+        }
         bool showPhone = hadPhone || putAway > 0;
         if (phone.gameObject.activeSelf != showPhone) phone.gameObject.SetActive(showPhone);
         if (putAway > 0)
@@ -191,7 +203,7 @@ internal sealed partial class StudentAvatar
         {
             phone.localPosition = PhoneHome;
             phone.localRotation = Quaternion.identity;
-            if (computer.Activity == 10 && reaction <= 0 && labChange <= 0)
+            if (!locked && computer.Activity == 10 && reaction <= 0 && labChange <= 0)
             {
                 lean = 12;
                 pitch = 24;

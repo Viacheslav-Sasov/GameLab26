@@ -11,16 +11,18 @@ internal sealed class ClassroomSession
     {
         public readonly string Name;
         public readonly bool IsPresent;
-        public readonly int BaseVariant;
         public Attendance Mark;
         public int ExtraVariants;
         public int Variant;
         public int Lab;
         public bool PhoneOnDesk;
-        public bool HasRemark;
+        public int RemarkCount { get; internal set; }
+        public bool HasRemark => RemarkCount > 0;
+        public bool CanLock => IsPresent && RemarkCount >= 3;
+        public bool Locked { get; internal set; }
         public string Note;
-        public Student(string name, bool present, int variant)
-        { Name = name; IsPresent = present; BaseVariant = Variant = variant; Lab = 1; }
+        public Student(string name, bool present)
+        { Name = name; IsPresent = present; }
     }
     internal sealed class Evidence
     {
@@ -33,6 +35,9 @@ internal sealed class ClassroomSession
         public readonly string Application;
         public readonly float Progress;
         public bool Reported { get; internal set; }
+        public int Lab { get; internal set; }
+        public int AssignedVariant { get; internal set; }
+        public bool IsViolation => Activity >= 5 && Activity <= 10;
         internal Evidence(int student, int revision, int activity, string name, string content, float time, string application, float progress)
         {
             StudentIndex = student;
@@ -49,22 +54,52 @@ internal sealed class ClassroomSession
     private readonly List<Evidence> evidence = new();
     private readonly List<Evidence> reports = new();
     public IReadOnlyList<Evidence> Reports => reports;
-    public int Lab { get; private set; } = 1;
+    public int Lab { get; private set; }
+    public bool Preparing { get; private set; } = true;
+    public bool Ready => Preparing && Array.TrueForAll(Students, s => !s.IsPresent || s.Variant > 0);
     public bool HasNextLab => Lab < LabCount;
-    public string Notice { get; private set; } = "Отметьте присутствующих во вкладке «Участники».";
+    public string Notice { get; private set; } = "Откройте «Задания» и распределите варианты для первой лабораторной.";
     public ClassroomSession(string[] names, bool[] present)
     {
         if (names.Length != present.Length) throw new ArgumentException("Mismatched classroom roster");
         Students = new Student[names.Length];
         for (int i = 0; i < names.Length; i++)
-            Students[i] = new Student(names[i], present[i], i + 1) { PhoneOnDesk = present[i] && i % 3 == 0 };
+            Students[i] = new Student(names[i], present[i]) { PhoneOnDesk = present[i] && i % 3 == 0 };
     }
     public void CycleAttendance(int index)
     {
         Students[index].Mark = (Attendance)(((int)Students[index].Mark + 1) % 3);
         Notice = "Отметки изменены. Нажмите «Проверить журнал».";
     }
-    // Each of the five labs has its own variant table; the board keeps earlier reports.
+    public void PrepareNextLab()
+    {
+        if (Preparing || !HasNextLab) return;
+        Preparing = true;
+        foreach (Student student in Students)
+        {
+            student.Lab = student.Variant = student.ExtraVariants = 0;
+        }
+        Notice = $"Распределите варианты для лабораторной № {Lab + 1}.";
+    }
+
+    public void ToggleVariant(int index)
+    {
+        var student = Students[index];
+        if (!Preparing || !student.IsPresent) return;
+        if (student.Variant != 0) { student.Variant = 0; return; }
+        int number = 1;
+        while (Array.Exists(Students, s => s.Variant == number)) number++;
+        student.Variant = number;
+    }
+
+    public void AssignInOrder()
+    {
+        if (!Preparing) return;
+        int number = 0;
+        foreach (var student in Students)
+            if (student.IsPresent) student.Variant = ++number;
+    }
+
     public bool StartNextLab()
     {
         if (!HasNextLab)
@@ -72,12 +107,12 @@ internal sealed class ClassroomSession
             Notice = $"Все {LabCount} лабораторных уже начаты.";
             return false;
         }
+        if (!Ready) return false;
+        Preparing = false;
         Lab++;
         foreach (Student student in Students)
         {
             student.Lab = Lab;
-            student.Variant = student.BaseVariant;
-            student.ExtraVariants = 0;
         }
         Notice = $"Начата лабораторная № {Lab}. Варианты обновлены.";
         return true;
@@ -114,11 +149,11 @@ internal sealed class ClassroomSession
     public Evidence Capture(int index, int revision, int activity, string name, string content, float time,
         string application = "", float progress = 0f)
     {
-        if (!Students[index].IsPresent) return null;
+        if (Preparing || !Students[index].IsPresent || Students[index].Locked) return null;
         // One incident is one activity episode, even if photographed repeatedly.
         foreach (Evidence item in evidence)
-            if (item.StudentIndex == index && item.Revision == revision) return item;
-        Evidence captured = new Evidence(index, revision, activity, name, content, time, application, progress);
+            if (item.Lab == Lab && item.StudentIndex == index && item.Revision == revision) return item;
+        Evidence captured = new Evidence(index, revision, activity, name, content, time, application, progress) { Lab = Lab };
         evidence.Add(captured);
         return captured;
     }
@@ -128,14 +163,38 @@ internal sealed class ClassroomSession
         { Notice = "Сначала зафиксируйте экран этого ученика."; return false; }
         if (item.Reported)
         { Notice = "Это нарушение уже оформлено."; return false; }
-        if (item.Activity < 5 || item.Activity > 10)
+        if (Preparing || item.Lab != Lab)
+        { Notice = "Эта лабораторная уже завершена."; return false; }
+        if (!item.IsViolation)
         { Notice = "На снимке учебная деятельность. Оснований для замечания нет."; return false; }
         item.Reported = true;
         reports.Add(item);
         Student student = Students[item.StudentIndex];
-        student.HasRemark = true;
+        student.RemarkCount++;
+        Notice = $"{student.Name} · снимок добавлен на доску почёта.";
+        return true;
+    }
+
+    public bool ToggleLock(int index)
+    {
+        var student = Students[index];
+        if (!student.CanLock) return false;
+        student.Locked = !student.Locked;
+        Notice = student.Name + (student.Locked ? " · компьютер заблокирован" : " · компьютер разблокирован");
+        return true;
+    }
+
+    public bool CanAddVariant(Evidence item) =>
+        item != null && item.Reported && item.AssignedVariant == 0 &&
+        !Preparing && item.Lab == Lab && reports.Contains(item);
+
+    public bool AddVariant(Evidence item)
+    {
+        if (!CanAddVariant(item)) return false;
+        Student student = Students[item.StudentIndex];
         student.ExtraVariants++;
         student.Variant += Students.Length;
+        item.AssignedVariant = student.Variant;
         Notice = $"{student.Name}: замечание оформлено, назначен вариант {student.Variant}.";
         return true;
     }

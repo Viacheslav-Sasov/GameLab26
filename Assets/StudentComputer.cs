@@ -14,7 +14,9 @@ public sealed class StudentComputer : MonoBehaviour
         "Google · ИИ", "Входящие · Почта", "IDE · Solution.cs", "Snake Online", "Баловство", "Рабочий стол"
     };
     public int Number { get; private set; }
-    public int Activity { get; private set; }
+    internal const int Waiting = 11;
+    public int Activity { get; private set; } = Waiting;
+    private int activeLab;
     public float Progress { get; private set; }
     public int Revision { get; private set; }
     public bool IsPresent => Number != 4 && Number != 11;
@@ -22,11 +24,11 @@ public sealed class StudentComputer : MonoBehaviour
     public string StudentName => Roster[Number - 1].Name;
     internal bool UsesLongHair => Roster[Number - 1].LongHair;
     public string ComputerName => $"ПК-{Number:00} · {StudentName}";
-    public string Application => Activity == 4
+    public string Application => Activity == Waiting ? "Задания" : Activity == 4
         ? $"ЛР №{LabNumber} · Вариант {Record?.Variant ?? Number}"
         : Applications[Activity];
-    public string ActivityName => Activities[Activity];
-    private int LabNumber => Record?.Lab ?? 1;
+    public string ActivityName => Activity == Waiting ? "Ожидание" : Activities[Activity];
+    private int LabNumber => Record?.Lab ?? 0;
     private string LabTask => LabTasks[Mathf.Clamp(LabNumber - 1, 0, LabTasks.Length - 1)];
     private static readonly string[] LabTasks = { "Обработка массива", "Строки и файлы", "Классы и объекты", "Коллекции", "Итоговая работа" };
     internal static readonly (string Name, bool LongHair)[] Roster =
@@ -55,8 +57,6 @@ public sealed class StudentComputer : MonoBehaviour
     {
         Number = number;
         random = new System.Random(number * 7919);
-        int initial = (number - 1) % Activities.Length;
-        ChangeActivity(initial == 9 ? 2 : initial);
     }
 
     internal void Observe(StudentScreenView screen)
@@ -73,9 +73,23 @@ public sealed class StudentComputer : MonoBehaviour
         Progress = 0f;
     }
 
+    internal void ResumeCoursework()
+    {
+        ChangeActivity(0);
+        RefreshScreens();
+    }
+
     private void Update()
     {
         if (!IsPresent) return;
+        if (activeLab != LabNumber)
+        {
+            activeLab = LabNumber;
+            ChangeActivity(activeLab == 0 ? Waiting : 4);
+            remaining = duration = 4f + Number * .35f;
+            RefreshScreens();
+        }
+        if (activeLab == 0 || Record.Locked) return;
         remaining -= Time.deltaTime;
         if (remaining <= 0f)
         {
@@ -85,10 +99,16 @@ public sealed class StudentComputer : MonoBehaviour
             if (roll < 995 && next == 9) next = 10;
             if (next == Activity) next = (Activity + 1) % 5;
             ChangeActivity(next);
+            redraw = 0f;
         }
         Progress = 1f - remaining / duration;
         redraw -= Time.deltaTime;
         if (redraw > 0f) return;
+        RefreshScreens();
+    }
+
+    internal void RefreshScreens()
+    {
         redraw = 0.5f;
         for (int i = views.Count - 1; i >= 0; i--)
         {
@@ -100,6 +120,7 @@ public sealed class StudentComputer : MonoBehaviour
     public string Content()
     {
         if (!IsPresent) return "Нет подключения\n\nРабочее место пустует.\nМонитор выключен.";
+        if (Activity == Waiting) return "Ожидание начала лабораторной работы";
         int step = Mathf.Clamp((int)(Progress * 5f), 0, 4);
         switch (Activity)
         {
@@ -257,8 +278,56 @@ internal sealed class StudentScreenView
             new Vector2(frameSize.x - (compact ? 16 : 28), frameSize.y - (compact ? 24 : 40)), noteBodySize, new Color32(62, 42, 24, 255));
         noteFrame.gameObject.SetActive(false);
     }
+    private Image lockPanel;
+    private static Texture2D lockIcon;
+
+    private static Texture2D CreateLockIcon()
+    {
+        const int n = 256;
+        var texture = new Texture2D(n, n, TextureFormat.RGBA32, true)
+            { name = "Блокировка ПК", wrapMode = TextureWrapMode.Clamp };
+        var pixels = new Color32[n * n];
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            float x = Mathf.Abs(i % n - 127.5f);
+            float y = i / n;
+            float ring = new Vector2(x, Mathf.Max(0, y - 164)).magnitude;
+            Color color = Color.clear;
+            if (y >= 130 && ring >= 40 && ring <= 62)
+                color = Color.Lerp(Color.gray, Color.white, 1 - Mathf.Abs(ring - 51) / 11);
+            float corner = new Vector2(Mathf.Max(0, x - 76), Mathf.Max(0, Mathf.Abs(y - 80) - 48)).magnitude;
+            if (corner <= 12)
+            {
+                color = Color.Lerp(new Color32(206, 126, 16, 255), new Color32(255, 215, 83, 255), (y - 20) / 120);
+                if (new Vector2(x, y - 94).magnitude < 17 || (y >= 49 && y < 94 && x < 8 + (94 - y) * .12f))
+                    color = new Color32(35, 29, 20, 255);
+            }
+            pixels[i] = color;
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(true, true);
+        return texture;
+    }
+
     public void Refresh(StudentComputer state)
     {
+        if (state.Record?.Locked == true)
+        {
+            if (!lockPanel)
+            {
+                Vector2 area = Root.sizeDelta;
+                lockPanel = ComputerUI.Panel(Root, "ПК заблокирован", Vector2.zero, area, Color.black);
+                Vector2 size = Vector2.one * Mathf.Min(area.x, area.y) * .48f;
+                var icon = ComputerUI.Rect(lockPanel.transform, "Замок", (area - size) / 2, size).gameObject.AddComponent<RawImage>();
+                if (!lockIcon) lockIcon = CreateLockIcon();
+                icon.texture = lockIcon;
+                icon.raycastTarget = false;
+            }
+            lockPanel.gameObject.SetActive(true);
+            lockPanel.transform.SetAsLastSibling();
+            return;
+        }
+        if (lockPanel) lockPanel.gameObject.SetActive(false);
         Draw(state.IsPresent ? state.Application : "Нет подключения", state.Content(), state.Activity,
             state.IsPresent ? SelectFrame(state.Activity, state.Number, state.Revision) : null,
             state.IsPresent ? state.Record?.Note : null);

@@ -16,7 +16,9 @@ internal sealed class VeyonMonitor
     private readonly Text heading;
     private readonly Text notes;
     private readonly Image capture;
-    private readonly Image report;
+    private readonly Image publish, addVariant;
+    private readonly Image screenLock;
+    private readonly Text lockLabel;
     private readonly Image noteButton;
     private readonly Text noteButtonLabel;
     private readonly RectTransform notePanel;
@@ -64,12 +66,15 @@ internal sealed class VeyonMonitor
         detail = ComputerUI.Rect(root, "Наблюдение", new Vector2(18, 96), new Vector2(884, 320));
         back = Button(detail, "← Все компьютеры", new Vector2(636, 0), new Vector2(248, 36), 19);
         capture = Button(detail, "Зафиксировать экран", new Vector2(636, 40), new Vector2(248, 36), 20);
-        report = Button(detail, "Оформить замечание", new Vector2(636, 80), new Vector2(248, 36), 20);
-        noteButton = Button(detail, "Написать замечание", new Vector2(636, 120), new Vector2(248, 36), 20);
+        publish = Button(detail, "На доску почёта", new Vector2(636, 80), new Vector2(248, 36), 20);
+        addVariant = Button(detail, "Добавить вариант", new Vector2(636, 80), new Vector2(248, 36), 20);
+        screenLock = Button(detail, "", new Vector2(636, 120), new Vector2(248, 36), 18);
+        lockLabel = screenLock.GetComponentInChildren<Text>();
+        noteButton = Button(detail, "Написать замечание", new Vector2(636, 160), new Vector2(248, 36), 20);
         noteButtonLabel = noteButton.GetComponentInChildren<Text>();
-        viewSnapshot = Button(detail, "Открыть снимок", new Vector2(636, 160), new Vector2(248, 36), 20);
+        viewSnapshot = Button(detail, "Открыть снимок", new Vector2(636, 200), new Vector2(248, 36), 20);
         snapshotButtonLabel = viewSnapshot.GetComponentInChildren<Text>();
-        notes = ComputerUI.Label(detail, font, "", new Vector2(642, 202), new Vector2(236, 114), 14, new Color32(35, 64, 88, 255));
+        notes = ComputerUI.Label(detail, font, "", new Vector2(642, 238), new Vector2(236, 72), 14, new Color32(35, 64, 88, 255));
         savedScreen = new StudentScreenView(detail, font, Vector2.zero, new Vector2(620, 300), false);
 
         notePanel = ComputerUI.Panel(detail, "Замечание словами", Vector2.zero, new Vector2(620, 300), new Color32(20, 28, 40, 245)).rectTransform;
@@ -101,6 +106,11 @@ internal sealed class VeyonMonitor
         if (!value) CloseNote();
         root.gameObject.SetActive(value);
         if (value) root.SetAsLastSibling();
+        if (value && selected >= 0)
+        {
+            ShowSnapshot(savedScreen.Root.gameObject.activeSelf);
+            notes.text = EvidenceText(selected);
+        }
     }
 
     public void Reset()
@@ -122,19 +132,44 @@ internal sealed class VeyonMonitor
         if (selected >= 0)
         {
             if (Contains(back.rectTransform, worldPoint)) ShowGrid();
-            else if (Contains(capture.rectTransform, worldPoint))
+            else if (capture.gameObject.activeSelf && Contains(capture.rectTransform, worldPoint))
             {
                 StudentComputer student = students[selected];
                 evidence[selected] = session.Capture(selected, student.Revision, student.Activity, student.ActivityName,
                     student.Content(), Time.timeSinceLevelLoad, student.Application, student.Progress);
+                if (student.Record.Lab == 0)
+                {
+                    notes.text = "Сначала распределите варианты и начните работу во вкладке «Задания».";
+                    ShowSnapshot(false);
+                    return;
+                }
                 ShowSnapshot(evidence[selected] != null);
                 notes.text = EvidenceText(selected);
             }
-            else if (Contains(report.rectTransform, worldPoint))
+            else if (publish.gameObject.activeSelf && Contains(publish.rectTransform, worldPoint))
             {
-                session.Report(evidence[selected]);
-                notes.text = session.Notice + "\n\n" + EvidenceText(selected);
+                if (session.Report(evidence[selected]))
+                {
+                    if (students[selected].Activity >= 5) students[selected].ResumeCoursework();
+                    ShowSnapshot(false);
+                }
+                notes.text = session.Notice;
                 UpdateNoteButton();
+            }
+            else if (addVariant.gameObject.activeSelf && Contains(addVariant.rectTransform, worldPoint))
+            {
+                if (session.AddVariant(evidence[selected])) notes.text = session.Notice;
+                ShowSnapshot(false);
+            }
+            else if (Contains(screenLock.rectTransform, worldPoint))
+            {
+                if (session.ToggleLock(selected))
+                {
+                    students[selected].RefreshScreens();
+                    ShowSnapshot(false);
+                    notes.text = session.Notice;
+                }
+                else notes.text = "Блокировка доступна после третьего замечания на доске почёта.";
             }
             else if (Contains(noteButton.rectTransform, worldPoint)) OpenNote();
             else if (viewSnapshot.gameObject.activeSelf && Contains(viewSnapshot.rectTransform, worldPoint))
@@ -193,7 +228,7 @@ internal sealed class VeyonMonitor
         }
         if (student.Record == null || !student.Record.HasRemark)
         {
-            notes.text = "Сначала зафиксируйте нарушение и нажмите «Оформить замечание».\n\n" + EvidenceText(selected);
+            notes.text = "Сначала добавьте снимок нарушения на доску почёта.";
             return;
         }
         draft = student.Record.Note ?? "";
@@ -260,11 +295,21 @@ internal sealed class VeyonMonitor
         ClassroomSession.Evidence item = evidence[selected];
         if (visible) savedScreen.ShowEvidence(item);
         savedScreen.Root.gameObject.SetActive(visible);
+        var student = session.Students[selected];
+        lockLabel.text = student.Locked ? "Разблокировать ПК" : student.CanLock
+            ? "Заблокировать ПК" : $"Блокировка · {student.RemarkCount}/3";
+        screenLock.color = student.CanLock ? new Color32(38, 84, 121, 255) : new Color32(103, 118, 132, 255);
+        screenLock.gameObject.SetActive(student.IsPresent);
+        capture.gameObject.SetActive(!visible && student.IsPresent && !student.Locked);
+        publish.gameObject.SetActive(item != null && item.IsViolation && !item.Reported &&
+            !session.Preparing && item.Lab == session.Lab);
+        addVariant.gameObject.SetActive(session.CanAddVariant(item));
         enlarged.Root.gameObject.SetActive(!visible);
         if (!visible) enlarged.Refresh(students[selected]);
         viewSnapshot.gameObject.SetActive(item != null);
         snapshotButtonLabel.text = visible ? "К прямому эфиру" : "Открыть снимок";
-        heading.text = students[selected].ComputerName + (visible ? $"  ·  Снимок · {item.CapturedAt:0} с" : "  ·  Наблюдение в реальном времени");
+        heading.text = students[selected].ComputerName + (visible ? $"  ·  Снимок · {item.CapturedAt:0} с"
+            : student.Locked ? "  ·  ПК заблокирован" : "  ·  Наблюдение в реальном времени");
     }
 
     private void ShowGrid()
@@ -272,6 +317,7 @@ internal sealed class VeyonMonitor
         CloseNote();
         selected = -1;
         grid.gameObject.SetActive(true);
+        foreach (var pc in students) pc.RefreshScreens();
         detail.gameObject.SetActive(false);
         int online = 0;
         foreach (StudentComputer student in students) if (student.IsPresent) online++;
@@ -284,9 +330,11 @@ internal sealed class VeyonMonitor
         string note = students[index].Record?.Note;
         string line = string.IsNullOrEmpty(note) ? "" : $"\n\nНа экране: «{(note.Length > 60 ? note.Substring(0, 60) + "…" : note)}»";
         if (item == null) return (students[index].IsPresent
-            ? "Зафиксируйте экран, затем оформите замечание.\n\nУчебная деятельность не считается нарушением."
+            ? "Зафиксируйте нарушение, затем добавьте снимок на доску почёта."
             : "Нет подключения.\nРабочее место пустует.\n\nОтметьте отсутствие в Classroom → Участники.") + line;
-        return $"Снимок · {item.CapturedAt:0} с\n{item.ActivityName}" + line;
+        string status = item.AssignedVariant > 0 ? $"Назначен вариант {item.AssignedVariant}"
+            : item.Reported ? "На доске почёта" : item.ActivityName;
+        return $"Снимок · {item.CapturedAt:0} с\n{status}" + line;
     }
 
     private static bool Contains(RectTransform rect, Vector3 point) => rect.rect.Contains(rect.InverseTransformPoint(point));

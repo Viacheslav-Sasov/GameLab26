@@ -15,12 +15,14 @@ internal sealed class ClassroomJournal
     private readonly Image previous;
     private readonly Image next;
     private readonly Image nextLab;
+    private readonly Image assign;
     private readonly Text nextLabLabel;
     private readonly Text variantHeading;
     private readonly RectTransform snapshotPanel;
     private readonly StudentScreenView snapshotScreen;
     private readonly Text snapshotCaption;
     private readonly Image closeSnapshot;
+    private readonly Image addVariant;
     private int boardPage;
     private int snapshotIndex;
     private readonly Text pageNumber, photoNumber;
@@ -61,6 +63,7 @@ internal sealed class ClassroomJournal
         snapshotCaption = ComputerUI.Label(snapshotPanel, font, "", new Vector2(14, 6), new Vector2(690, 34), 25, Ink);
         closeSnapshot = Button(snapshotPanel, font, "← К замечаниям", new Vector2(724, 6), new Vector2(162, 34), 20);
         snapshotScreen = new StudentScreenView(snapshotPanel, font, new Vector2(14, 46), new Vector2(620, 184), false);
+        addVariant = Button(snapshotPanel, font, "Добавить вариант", new Vector2(660, 192), new Vector2(210, 36), 18);
         newer = Button(snapshotPanel, font, "Предыдущий", new Vector2(660, 66), new Vector2(210, 38), 20);
         photoNumber = ComputerUI.Label(snapshotPanel, font, "", new Vector2(660, 106), new Vector2(210, 38), 20, Ink);
         photoNumber.alignment = TextAnchor.MiddleCenter;
@@ -68,6 +71,7 @@ internal sealed class ClassroomJournal
         snapshotPanel.gameObject.SetActive(false);
         check = Button(panels[2], font, "Проверить журнал", new Vector2(372, 4), new Vector2(220, 34), 19);
         phones = Button(panels[2], font, "Пересчитать телефоны", new Vector2(602, 4), new Vector2(284, 34), 19);
+        assign = Button(panels[1], font, "По порядку", new Vector2(466, 4), new Vector2(144, 34), 18);
         nextLab = Button(panels[1], font, "Начать лабораторную", new Vector2(620, 4), new Vector2(266, 34), 18);
         nextLabLabel = nextLab.GetComponentInChildren<Text>();
         int rows = (session.Students.Length + 1) / 2;
@@ -77,7 +81,7 @@ internal sealed class ClassroomJournal
             Image row = Button(panels[2], font, "", position, new Vector2(428, 20), 16);
             attendanceButtons[i] = row.rectTransform;
             attendanceLabels[i] = row.GetComponentInChildren<Text>();
-            variantLabels[i] = ComputerUI.Label(panels[1], font, "", position, new Vector2(428, 20), 16, Ink);
+            variantLabels[i] = Button(panels[1], font, "", position, new Vector2(428, 20), 16).GetComponentInChildren<Text>();
         }
         Refresh();
     }
@@ -93,7 +97,19 @@ internal sealed class ClassroomJournal
 
     public void HandlePointer(int section, Vector3 point)
     {
-        if (section == 1 && Contains(nextLab.rectTransform, point)) session.StartNextLab();
+        if (section == 1)
+        {
+            if (Contains(nextLab.rectTransform, point))
+            {
+                if (session.Preparing) session.StartNextLab();
+                else session.PrepareNextLab();
+            }
+            else if (session.Preparing && Contains(assign.rectTransform, point)) session.AssignInOrder();
+            else if (session.Preparing)
+                for (int i = 0; i < variantLabels.Length; i++)
+                    if (Contains((RectTransform)variantLabels[i].transform.parent, point))
+                    { session.ToggleVariant(i); break; }
+        }
         if (section == 2)
         {
             if (Contains(check.rectTransform, point)) session.CheckAttendance();
@@ -106,6 +122,11 @@ internal sealed class ClassroomJournal
             if (snapshotPanel.gameObject.activeSelf)
             {
                 if (Contains(closeSnapshot.rectTransform, point)) snapshotPanel.gameObject.SetActive(false);
+                else if (addVariant.gameObject.activeSelf && Contains(addVariant.rectTransform, point))
+                {
+                    session.AddVariant(session.Reports[snapshotIndex]);
+                    Refresh();
+                }
                 else if (Contains(newer.rectTransform, point)) Turn(-1);
                 else if (Contains(older.rectTransform, point)) Turn(1);
                 return;
@@ -148,6 +169,7 @@ internal sealed class ClassroomJournal
             boardPage = (count - 1 - snapshotIndex) / boardCards.Length;
             snapshotCaption.text = $"{session.Students[item.StudentIndex].Name}  ·  {item.ActivityName}  ·  {item.CapturedAt:0} с";
             snapshotScreen.ShowEvidence(item);
+            addVariant.gameObject.SetActive(session.CanAddVariant(item));
             photoNumber.text = $"{count - snapshotIndex} / {count}";
             newer.gameObject.SetActive(snapshotIndex < count - 1);
             older.gameObject.SetActive(snapshotIndex > 0);
@@ -162,24 +184,38 @@ internal sealed class ClassroomJournal
                 : student.Mark == ClassroomSession.Attendance.Absent ? "Отсутствует" : "Не проверен";
             string station = i < computerCount ? $"ПК-{i + 1:00}" : "Без ПК";
             attendanceLabels[i].text = $"{station}  {student.Name}  ·  {mark}";
-            variantLabels[i].text = $"{student.Name}  ·  вариант {student.Variant}  ·  доп.: {student.ExtraVariants}";
+            variantLabels[i].text = !student.IsPresent ? $"{student.Name}  ·  отсутствует"
+                : student.Variant == 0 ? $"{student.Name}  ·  назначить"
+                : session.Preparing ? $"{student.Name}  ·  вариант {student.Variant}"
+                : $"{student.Name}  ·  вариант {student.Variant}  ·  доп.: {student.ExtraVariants}";
+            variantLabels[i].transform.parent.GetComponent<Image>().color = session.Preparing && student.IsPresent
+                ? (student.Variant == 0 ? new Color32(214, 232, 225, 255) : new Color32(201, 222, 243, 255))
+                : Color.white;
         }
         foreach (Text notice in notices) notice.text = session.Notice;
-        variantHeading.text = $"Лабораторная № {session.Lab} · Таблица вариантов";
-        nextLabLabel.text = session.HasNextLab ? $"Начать лабораторную № {session.Lab + 1}" : "Все лабораторные начаты";
-        nextLab.color = session.HasNextLab ? new Color32(214, 232, 225, 255) : new Color32(205, 212, 210, 255);
+        assign.gameObject.SetActive(session.Preparing);
+        if (session.Preparing) notices[1].text = session.Ready
+            ? "Варианты распределены. Можно начать работу или изменить номера."
+            : "Нажимайте на имена по очереди. Повторный клик освобождает номер.";
+        variantHeading.text = session.Preparing ? $"ЛР № {session.Lab + 1} · Раздача вариантов" : $"Лабораторная № {session.Lab} · Таблица вариантов";
+        nextLabLabel.text = session.Preparing ? $"Начать лабораторную № {session.Lab + 1}"
+            : session.HasNextLab ? $"Подготовить ЛР № {session.Lab + 1}" : "Все лабораторные начаты";
+        nextLab.color = (session.Preparing ? session.Ready : session.HasNextLab)
+            ? new Color32(214, 232, 225, 255) : new Color32(205, 212, 210, 255);
         for (int i = 0; i < boardLabels.Length; i++)
         {
             int index = ReportIndex(i);
             if (index < 0)
             {
                 boardLabels[i].text = i == 0 && session.Reports.Count == 0
-                    ? "Замечаний пока нет.\nНаблюдайте за экранами через Veyon,\nзафиксируйте нарушение и оформите его." : "";
+                    ? "Замечаний пока нет.\nЗафиксируйте нарушение в Veyon\nи нажмите «На доску почёта»." : "";
                 continue;
             }
             ClassroomSession.Evidence report = session.Reports[index];
             ClassroomSession.Student student = session.Students[report.StudentIndex];
-            boardLabels[i].text = $"{student.Name}  ·  {report.CapturedAt:0} с\n{report.ActivityName}\nНажмите, чтобы открыть снимок";
+            string status = report.AssignedVariant > 0 ? $"Вариант {report.AssignedVariant}"
+                : session.CanAddVariant(report) ? "Добавить вариант" : "Открыть снимок";
+            boardLabels[i].text = $"{student.Name}  ·  {report.CapturedAt:0} с\n{report.ActivityName}\n{status}";
         }
     }
 
