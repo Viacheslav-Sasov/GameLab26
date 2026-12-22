@@ -63,6 +63,7 @@ internal sealed class ClassroomSession
     public string AnnouncementVoiceKey { get; private set; } = "";
     private readonly HashSet<string> classroomEvents = new();
     private readonly bool[] submittedReports = new bool[LabCount];
+    private readonly bool[] attendanceVerified = new bool[LabCount];
     public bool LessonReportSubmitted => submittedReports[Lab - 1];
     public int SubmittedReports
     {
@@ -149,11 +150,17 @@ internal sealed class ClassroomSession
         }
     }
     public bool AttendanceComplete => AttendanceSummary == (0, 0);
+    public bool CurrentAttendanceVerified => attendanceVerified[Lab - 1];
+    public int VerifiedAttendanceLabs
+    {
+        get { int count = 0; foreach (bool verified in attendanceVerified) if (verified) count++; return count; }
+    }
     private bool ValidIndex(int index) => index >= 0 && index < Students.Length;
     public void SetAttendance(int index, Attendance mark)
     {
         if (!ValidIndex(index)) { Notice = "Неверный номер ученика."; return; }
         Students[index].Mark = mark;
+        attendanceVerified[Lab - 1] = false;
         Notice = "Отметки изменены. Нажмите «Проверить журнал».";
     }
     public void CycleAttendance(int index)
@@ -213,12 +220,15 @@ internal sealed class ClassroomSession
             : $"Телефоны на столах: {count}. Убрали: {string.Join(", ", owners)}.";
         return count;
     }
-    public void CheckAttendance()
+    public bool CheckAttendance()
     {
         var (uncheckedCount, mistakes) = AttendanceSummary;
+        bool valid = uncheckedCount == 0 && mistakes == 0;
+        attendanceVerified[Lab - 1] = valid;
         Notice = uncheckedCount > 0 ? $"Не отмечено: {uncheckedCount}. Проверьте все места."
             : mistakes > 0 ? $"Ошибок в журнале: {mistakes}. Сверьте места с Veyon."
             : "Журнал заполнен верно. Присутствующие проверены!";
+        return valid;
     }
     public Evidence Capture(int index, int revision, int activity, string name, string content, float time,
         string application = "", float progress = 0f)

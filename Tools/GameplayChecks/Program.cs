@@ -224,6 +224,21 @@ internal static class Program
         Check(remarkLab.Reports.Count == 1, "The board keeps the previous lab's remark");
         Check(!remarkLab.WriteNote(0, "Без нового замечания"), "A remark from the previous lab cannot be reused");
 
+        // Attendance is considered verified only after an error-free check; any edit invalidates it.
+        var verified = new ClassroomSession(new[] { "Иванов", "Петрова" }, new[] { true, false });
+        Check(!verified.CurrentAttendanceVerified && verified.VerifiedAttendanceLabs == 0, "Fresh journal is not verified");
+        verified.SetAttendance(0, ClassroomSession.Attendance.Present);
+        Check(!verified.CheckAttendance() && !verified.CurrentAttendanceVerified, "Incomplete journal is not verified");
+        verified.SetAttendance(1, ClassroomSession.Attendance.Absent);
+        Check(verified.CheckAttendance() && verified.CurrentAttendanceVerified && verified.VerifiedAttendanceLabs == 1,
+            "Error-free journal becomes verified");
+        verified.SetAttendance(1, ClassroomSession.Attendance.Present);
+        Check(!verified.CurrentAttendanceVerified, "Editing an attendance mark invalidates verification");
+        verified.SetAttendance(1, ClassroomSession.Attendance.Absent);
+        verified.CheckAttendance();
+        Check(verified.StartNextLab() && !verified.CurrentAttendanceVerified && verified.VerifiedAttendanceLabs == 1,
+            "Verification is tracked per lab and history is kept");
+
         Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, five labs, phones, classroom events, paperwork, code editor, random events, desktop apps).");
     }
 }
