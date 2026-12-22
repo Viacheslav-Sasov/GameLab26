@@ -149,12 +149,18 @@ internal sealed class ClassroomSession
         }
     }
     public bool AttendanceComplete => AttendanceSummary == (0, 0);
+    private bool ValidIndex(int index) => index >= 0 && index < Students.Length;
     public void SetAttendance(int index, Attendance mark)
     {
+        if (!ValidIndex(index)) { Notice = "Неверный номер ученика."; return; }
         Students[index].Mark = mark;
         Notice = "Отметки изменены. Нажмите «Проверить журнал».";
     }
-    public void CycleAttendance(int index) => SetAttendance(index, (Attendance)(((int)Students[index].Mark + 1) % 3));
+    public void CycleAttendance(int index)
+    {
+        if (!ValidIndex(index)) { Notice = "Неверный номер ученика."; return; }
+        SetAttendance(index, (Attendance)(((int)Students[index].Mark + 1) % 3));
+    }
     // Each of the five labs has its own variant table; the board keeps earlier reports.
     public bool StartNextLab()
     {
@@ -215,7 +221,7 @@ internal sealed class ClassroomSession
     public Evidence Capture(int index, int revision, int activity, string name, string content, float time,
         string application = "", float progress = 0f)
     {
-        if (!Students[index].IsPresent) return null;
+        if (!ValidIndex(index) || !Students[index].IsPresent) return null;
         // One incident is one activity episode, even if photographed repeatedly.
         foreach (Evidence item in evidence)
             if (item.StudentIndex == index && item.Revision == revision) return item;
@@ -239,7 +245,7 @@ internal sealed class ClassroomSession
     // These are fictional classroom incidents, separate from captured computer screens.
     public bool ReportClassroomEvent(int index, int kind, float time)
     {
-        if (index < 0 || index >= Students.Length || !Students[index].IsPresent || kind < 0 || kind > 2)
+        if (!ValidIndex(index) || !Students[index].IsPresent || kind < 0 || kind > 2)
             return false;
         if (kind == 0 && (index + 1) % 3 == 0) return false; // matches the avatar's hoodie
         if (!classroomEvents.Add($"{Lab}:{index}:{kind}")) return false;
@@ -291,7 +297,8 @@ internal sealed class ClassroomSession
     // The written remark is attached to one student and is shown only on that student's screen.
     public bool WriteNote(int index, string text)
     {
-        if (index < 0 || index >= Students.Length) return false;
+        if (!ValidIndex(index))
+        { Notice = "Неверный номер ученика."; return false; }
         Student student = Students[index];
         if (!student.IsPresent)
         { Notice = "Рабочее место пустует. Писать замечание некому."; return false; }

@@ -203,6 +203,17 @@ internal static class Program
         Check(archive.CapturedScreens.Count==1 && archive.CapturedScreens[0]==shot,"Archive includes unreported evidence");
         archive.Report(shot);
         Check(archive.CapturedScreens.Count==1 && archive.CapturedScreens[0].Reported,"Archive preserves status without duplicate");
+        // Invalid student numbers must not crash or silently change the session.
+        var guarded = Session();
+        guarded.SetAttendance(-1, ClassroomSession.Attendance.Present);
+        guarded.SetAttendance(99, ClassroomSession.Attendance.Absent);
+        guarded.CycleAttendance(42);
+        Check(guarded.AttendanceSummary == (3, 0) && guarded.Notice.Contains("Неверный"), "Invalid student numbers are rejected safely");
+        Check(guarded.Capture(-1, 1, 5, "ИИ", "", 1) == null && guarded.Capture(3, 1, 5, "ИИ", "", 1) == null,
+            "Invalid capture targets return no evidence");
+        Check(!guarded.WriteNote(-5, "Текст") && !guarded.WriteNote(15, "Текст") && guarded.Notice.Contains("Неверный"),
+            "Invalid note targets are rejected");
+
         Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, five labs, phones, classroom events, paperwork, code editor, random events, desktop apps).");
     }
 }
