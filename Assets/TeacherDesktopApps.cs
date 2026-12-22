@@ -223,10 +223,37 @@ internal sealed class TeacherDesktopApps
             if(keyboard!=null)keyboard.onTextInput+=OnText;
         }
         if(Visible && active==App.Notes && noteLab!=session.Lab){noteLab=session.Lab;typing=false;RefreshNote();}
+        if(Visible && active==App.Calculator && keyboard!=null)
+        {
+            string key=CalculatorKey(keyboard);
+            if(key!=null){arithmetic.Press(key);calcText.text=arithmetic.Display;}
+        }
         if(!Typing||keyboard==null)return;
         string value=notes[noteLab-1]??"";
         if(keyboard.backspaceKey.wasPressedThisFrame && value.Length>0){notes[noteLab-1]=value.Substring(0,value.Length-1);RefreshNote();}
         if(keyboard.enterKey.wasPressedThisFrame||keyboard.numpadEnterKey.wasPressedThisFrame)Append('\n');
+    }
+    private static string CalculatorKey(Keyboard k)
+    {
+        if(k.backspaceKey.wasPressedThisFrame)return "⌫";
+        if(k.deleteKey.wasPressedThisFrame||k.escapeKey.wasPressedThisFrame)return "C";
+        if(k.numpadPlusKey.wasPressedThisFrame||(k.equalsKey.wasPressedThisFrame&&k.leftShiftKey.isPressed))return "+";
+        if(k.minusKey.wasPressedThisFrame||k.numpadMinusKey.wasPressedThisFrame)return "−";
+        if(k.numpadMultiplyKey.wasPressedThisFrame||(k.digit8Key.wasPressedThisFrame&&k.leftShiftKey.isPressed))return "×";
+        if(k.slashKey.wasPressedThisFrame||k.numpadDivideKey.wasPressedThisFrame)return "÷";
+        if(k.equalsKey.wasPressedThisFrame||k.numpadEqualsKey.wasPressedThisFrame||k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame)return "=";
+        if(k.periodKey.wasPressedThisFrame||k.numpadPeriodKey.wasPressedThisFrame)return ".";
+        if(k.digit0Key.wasPressedThisFrame||k.numpad0Key.wasPressedThisFrame)return "0";
+        if(k.digit1Key.wasPressedThisFrame||k.numpad1Key.wasPressedThisFrame)return "1";
+        if(k.digit2Key.wasPressedThisFrame||k.numpad2Key.wasPressedThisFrame)return "2";
+        if(k.digit3Key.wasPressedThisFrame||k.numpad3Key.wasPressedThisFrame)return "3";
+        if(k.digit4Key.wasPressedThisFrame||k.numpad4Key.wasPressedThisFrame)return "4";
+        if(k.digit5Key.wasPressedThisFrame||k.numpad5Key.wasPressedThisFrame)return "5";
+        if(k.digit6Key.wasPressedThisFrame||k.numpad6Key.wasPressedThisFrame)return "6";
+        if(k.digit7Key.wasPressedThisFrame||k.numpad7Key.wasPressedThisFrame)return "7";
+        if(k.digit8Key.wasPressedThisFrame||k.numpad8Key.wasPressedThisFrame)return "8";
+        if(k.digit9Key.wasPressedThisFrame||k.numpad9Key.wasPressedThisFrame)return "9";
+        return null;
     }
     private void OnText(char c){if(Typing&&!char.IsControl(c))Append(c);}
     private void Append(char c)
