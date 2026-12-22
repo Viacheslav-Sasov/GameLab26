@@ -318,6 +318,15 @@ internal static class Program
               summary.Summary.Contains("журнал проверен: 0/5") && summary.Summary.Contains("телефонов найдено: 0"),
             "Lesson summary reflects mixed incident sources");
 
+        // Old noise, attention and roll-call cues must not leak into the next lesson.
+        var timers = Session();
+        timers.Students[0].NoiseUntil = 12f;
+        timers.Students[0].AttentionUntil = 14f;
+        timers.Students[0].RollCallUntil = 16f;
+        Check(timers.StartNextLab(), "Next lab starts with reset cue timers");
+        Check(timers.Students[0].NoiseUntil == 0f && timers.Students[0].AttentionUntil == 0f &&
+              timers.Students[0].RollCallUntil == 0f, "A new lab clears transient student cues");
+
         // Student activity selection is pure and testable outside Unity.
         var activityRandom = new Random(12345);
         var seenActivities = new bool[StudentActivityRules.ActivityCount];

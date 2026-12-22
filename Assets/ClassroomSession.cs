@@ -222,6 +222,9 @@ internal sealed class ClassroomSession
             student.Mark = Attendance.Unchecked;
             student.HasRemark = false;
             student.Note = null;
+            student.NoiseUntil = 0f;
+            student.AttentionUntil = 0f;
+            student.RollCallUntil = 0f;
         }
         ResetPhones();
         Notice = $"Начата лабораторная № {Lab}. Варианты обновлены.";
