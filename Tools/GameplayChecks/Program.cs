@@ -19,9 +19,15 @@ internal static class Program
     }
     private static bool Advance(ClassroomSession session)
     {
+        if (!session.LessonReportSubmitted) SubmitCurrentReport(session);
         session.PrepareNextLab();
         session.AssignInOrder();
         return session.StartNextLab();
+    }
+    private static void SubmitCurrentReport(ClassroomSession session)
+    {
+        Check(session.SubmitLessonReport(session.PresentCount, session.Students.Length - session.PresentCount,
+            session.CurrentLabIncidentCount), "Correct report is accepted before the next lab");
     }
     private static void Main()
     {
@@ -100,6 +106,7 @@ internal static class Program
         Check(locks.ToggleLock(0) && locks.Students[0].Locked, "Three reports unlock the teacher control");
         Check(!locks.ToggleLock(1) && !locks.ToggleLock(2), "Other students are unaffected");
         Check(locks.Capture(0, 4, 9, "", "", 4) == null, "No evidence during lock");
+        SubmitCurrentReport(locks);
         locks.PrepareNextLab();
         locks.AssignInOrder();
         Check(locks.StartNextLab() && locks.Students[0].Locked, "Lock persists across labs");
@@ -133,6 +140,7 @@ internal static class Program
         // Five labs: each lab keeps its own variant table, earlier reports stay on the board.
         var labs = WaitingSession();
         Check(labs.Preparing && labs.Lab == 1 && !labs.StartNextLab(), "No auto-start");
+        Check(!labs.SubmitLessonReport(2, 1, 0) && labs.SubmittedReports == 0, "A lab must start before its report can be accepted");
         Check(labs.Capture(0, 1, 9, "test", "", 0) == null, "No incidents while waiting");
         labs.ToggleVariant(2);
         labs.ToggleVariant(1);
@@ -145,6 +153,10 @@ internal static class Program
         labs.AssignInOrder();
         Check(labs.Students[0].Variant == 2 && !labs.StartNextLab(), "Lock assignments during lab");
         labs.PrepareNextLab();
+        Check(labs.Lab == 1 && !labs.Preparing && !labs.CanPrepareNextLab, "Cannot skip an unfinished report");
+        SubmitCurrentReport(labs);
+        Check(labs.CanPrepareNextLab, "A submitted report unlocks the next lab");
+        labs.PrepareNextLab();
         Check(!labs.StartNextLab() && labs.Students[0].Variant == 0, "Reassign before every lab");
         labs.AssignInOrder();
         Check(labs.StartNextLab() && labs.Lab == 2, "The teacher can start the second lab");
@@ -153,6 +165,7 @@ internal static class Program
         Check(labs.Students[0].Variant == 4 && labs.Students[0].ExtraVariants == 1, "Penalties apply to the current lab");
         var old = labs.Capture(2, 2, 9, "test", "", 6);
         Check(labs.Report(old), "Publish without penalty");
+        SubmitCurrentReport(labs);
         labs.PrepareNextLab();
         labs.AssignInOrder();
         Check(labs.StartNextLab() && labs.Lab == 3, "The third lab can start");
@@ -161,6 +174,7 @@ internal static class Program
         Check(labs.Students[0].Lab == 3 && labs.Reports.Count == 2, "Students follow the lab and the board keeps history");
         for (int n = 4; n <= 5; n++)
         {
+            SubmitCurrentReport(labs);
             labs.PrepareNextLab();
             labs.AssignInOrder();
             Check(labs.StartNextLab() && labs.Lab == n, "All five labs are available");
@@ -367,6 +381,9 @@ internal static class Program
         for (int lab = 1; lab <= ClassroomSession.LabCount; lab++)
         {
             if (lab > 1) Check(Advance(finals), "Each next lab can be started for the final report");
+            Check(!finals.AllReportsSubmitted, "Victory cannot occur before the current report is accepted");
+            if (lab == ClassroomSession.LabCount)
+                Check(!finals.SubmitLessonReport(2, 1, 1) && !finals.AllReportsSubmitted, "An incorrect final report does not unlock victory");
             Check(finals.SubmitLessonReport(2, 1, 0), "Empty lab paperwork is accepted with correct counts");
         }
         Check(finals.AllReportsSubmitted && finals.SubmittedReports == 5, "All five reports can be completed");

@@ -209,7 +209,7 @@ internal sealed class ClassroomJournal
                 Highlight(closeReport); Highlight(submitReport);
                 for (int i = 0; i < 3; i++) { Highlight(minus[i]); Highlight(plus[i]); }
             }
-            else { Highlight(nextLab, session.Preparing ? session.Ready : session.HasNextLab); Highlight(assign); Highlight(openReport); }
+            else { Highlight(nextLab, session.Preparing ? session.Ready : session.CanPrepareNextLab); Highlight(assign); Highlight(openReport); }
         }
         else
         {
@@ -360,8 +360,10 @@ internal sealed class ClassroomJournal
         boardEmpty.gameObject.SetActive(count == 0);
         assign.gameObject.SetActive(session.Preparing);
         if (session.Preparing) notices[1].text = session.Ready ? "Варианты распределены. Можно начать работу." : "Нажимайте на имена по очереди. Повторный клик освобождает номер.";
-        nextLabLabel.text = session.Preparing ? $"Начать лабораторную № {session.Lab}" : session.HasNextLab ? $"Подготовить ЛР № {session.Lab + 1}" : "Все лабораторные начаты";
-        nextLab.color = (session.Preparing ? session.Ready : session.HasNextLab) ? Accent : new Color32(156, 170, 173, 255);
+        nextLabLabel.text = session.Preparing ? $"Начать лабораторную № {session.Lab}"
+            : !session.HasNextLab ? "Сдайте итоговый отчёт"
+            : session.CanPrepareNextLab ? $"Подготовить ЛР № {session.Lab + 1}" : "Сначала сдайте отчёт";
+        nextLab.color = (session.Preparing ? session.Ready : session.CanPrepareNextLab) ? Accent : new Color32(156, 170, 173, 255);
         for (int i = 0; i < boardLabels.Length; i++)
         {
             int index = ReportIndex(i);

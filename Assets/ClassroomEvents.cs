@@ -282,12 +282,18 @@ internal sealed class ClassroomEvents
         clip.SetData(samples,0);
         return clip;
     }
-    internal void Dispose()
+    internal void StopAudio()
     {
         if (music) music.Stop();
         if (noise) noise.Stop();
-        speech.Dispose();
         if (alert) alert.Stop();
+        speech.Stop();
+    }
+
+    internal void Dispose()
+    {
+        StopAudio();
+        speech.Dispose();
         UnityEngine.Object.Destroy(eventCue);
         if (tune != null) UnityEngine.Object.Destroy(tune);
         UnityEngine.Object.Destroy(chatter);

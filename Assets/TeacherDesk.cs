@@ -55,6 +55,7 @@ public sealed class TeacherDesk : MonoBehaviour
     private PhoneCountSequence phoneCount;
     private RollCallSequence rollCall;
     private ClassroomEvents classroomEvents;
+    private ClassroomGameScreens gameScreens;
 
     private void Awake()
     {
@@ -76,6 +77,7 @@ public sealed class TeacherDesk : MonoBehaviour
         rollCall = new RollCallSequence(view, students, computerInterface.Session, computerInterface.ScreenFont,
             computerInterface.RefreshJournal, classroomEvents.CallStudent, classroomEvents.StopRollCallSpeech);
         computerInterface.StartRollCall = rollCall.Start;
+        gameScreens = new ClassroomGameScreens(computerInterface.ScreenFont, gameObject.scene.buildIndex, computerInterface.Session);
         powerGlow = CreatePowerGlow();
         toggleFocusAction = new InputAction("Переключить вид моноблока", InputActionType.Button, "<Keyboard>/escape");
         toggleFocusAction.performed += ToggleMonitorFocus;
@@ -95,6 +97,11 @@ public sealed class TeacherDesk : MonoBehaviour
     {
         Mouse mouse = Mouse.current;
         Keyboard keyboard = Keyboard.current;
+        if (gameScreens.OverlayVisible)
+        {
+            gameScreens.HandleInput(mouse, keyboard);
+            return;
+        }
         float now = Time.unscaledTime;
         bool booting = powered && now < bootEnds;
         if (wasBooting && powered && !booting)
@@ -170,6 +177,8 @@ public sealed class TeacherDesk : MonoBehaviour
         computerInterface.SetScreen(powered, booting);
         if (mouse != null && !overPhonePrompt && view.pixelRect.Contains(pointer))
             computerInterface.UpdatePointer(view.ScreenPointToRay(pointer), !hovered && mouse.leftButton.wasPressedThisFrame);
+
+        if (gameScreens.ShowVictoryIfComplete()) classroomEvents.StopAudio();
     }
 
     private void UpdateView()
@@ -210,6 +219,7 @@ public sealed class TeacherDesk : MonoBehaviour
 
     private void ToggleMonitorFocus(InputAction.CallbackContext _)
     {
+        if (gameScreens.OverlayVisible) return;
         if (rollCall != null && rollCall.Active) { rollCall.Cancel(); return; }
         if (phoneCount != null && phoneCount.Active) return;
         if (computerInterface.Typing)
@@ -225,6 +235,12 @@ public sealed class TeacherDesk : MonoBehaviour
     {
         if (Event.current.type != EventType.Repaint)
             return;
+
+        if (gameScreens != null && gameScreens.OverlayVisible)
+        {
+            gameScreens.Draw(Mouse.current);
+            return;
+        }
 
         Vector2 pointer = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
         if (rollCall != null && rollCall.Active) { rollCall.Draw(pointer); return; }
@@ -274,6 +290,7 @@ public sealed class TeacherDesk : MonoBehaviour
 
     private void OnDestroy()
     {
+        gameScreens?.ReleasePause();
         classroomEvents?.Dispose();
         toggleFocusAction?.Dispose();
         Shader.SetGlobalVector(PowerGlow, Vector4.zero);

@@ -106,6 +106,11 @@ internal sealed class ClassroomSession
         $"телефонов найдено: {PhonesFoundOnDesks}, сдано: {PhonesSurrendered}.";
     public bool SubmitLessonReport(int present, int absent, int incidents)
     {
+        if (Preparing)
+        {
+            Notice = "Сначала начните лабораторную.";
+            return false;
+        }
         if (submittedReports[Lab - 1])
         {
             Notice = $"Отчёт по лабораторной № {Lab} уже принят.";
@@ -123,6 +128,7 @@ internal sealed class ClassroomSession
         return valid;
     }
     public bool HasNextLab => Lab < LabCount;
+    public bool CanPrepareNextLab => !Preparing && HasNextLab && LessonReportSubmitted;
     public int PresentCount
     {
         get { int count = 0; foreach (Student student in Students) if (student.IsPresent) count++; return count; }
@@ -215,6 +221,11 @@ internal sealed class ClassroomSession
     public void PrepareNextLab()
     {
         if (Preparing || !HasNextLab) return;
+        if (!CanPrepareNextLab)
+        {
+            Notice = "Сдайте отчёт по текущей лабораторной перед переходом к следующей.";
+            return;
+        }
         Preparing = true;
         Lab++;
         foreach (Student student in Students)
