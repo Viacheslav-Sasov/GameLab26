@@ -99,7 +99,7 @@ public sealed class TeacherDesk : MonoBehaviour
         Keyboard keyboard = Keyboard.current;
         if (gameScreens.OverlayVisible)
         {
-            gameScreens.HandleInput(mouse, keyboard);
+            gameScreens.Update();
             return;
         }
         float now = Time.unscaledTime;
@@ -236,11 +236,7 @@ public sealed class TeacherDesk : MonoBehaviour
         if (Event.current.type != EventType.Repaint)
             return;
 
-        if (gameScreens != null && gameScreens.OverlayVisible)
-        {
-            gameScreens.Draw(Mouse.current);
-            return;
-        }
+        if (gameScreens != null && gameScreens.OverlayVisible) return;
 
         Vector2 pointer = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
         if (rollCall != null && rollCall.Active) { rollCall.Draw(pointer); return; }
@@ -290,7 +286,7 @@ public sealed class TeacherDesk : MonoBehaviour
 
     private void OnDestroy()
     {
-        gameScreens?.ReleasePause();
+        gameScreens?.Close();
         classroomEvents?.Dispose();
         toggleFocusAction?.Dispose();
         Shader.SetGlobalVector(PowerGlow, Vector4.zero);
