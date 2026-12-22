@@ -17,7 +17,7 @@ internal static class StudentCode
         "Console", "File", "ArrayList", "Program", "Student", "Math", "DateTime", "System"
     };
     private static readonly Regex Tokens = new Regex(
-        @"//[^\r\n]*|""(?:\\.|[^""\\\r\n])*""?|'(?:\\.|[^'\\\r\n])*'?|\b\d+(?:\.\d+)?\b|[\p{L}_][\p{L}\p{Nd}_]*|[{}();,=.\[\]+\-*/%]",
+        @"/\*[\s\S]*?(?:\*/|$)|//[^\r\n]*|""(?:\\.|[^""\\\r\n])*""?|'(?:\\.|[^'\\\r\n])*'?|\b\d+(?:\.\d+)?\b|[\p{L}_][\p{L}\p{Nd}_]*|[{}();,=.\[\]+\-*/%]",
         RegexOptions.CultureInvariant);
 
     internal static string Build(int lab, int variant, bool copied, float progress)
@@ -72,7 +72,7 @@ internal static class StudentCode
             output.Append(code, offset, match.Index - offset);
             string token = match.Value;
             string color = null;
-            if (token.StartsWith("//", StringComparison.Ordinal)) color = "#83A879";
+            if (token.StartsWith("//", StringComparison.Ordinal) || token.StartsWith("/*", StringComparison.Ordinal)) color = "#83A879";
             else if (token[0] == '"' || token[0] == '\'') color = "#F2B98D";
             else if (char.IsDigit(token[0])) color = "#B7D998";
             else if (Keywords.Contains(token)) color = "#9CAFFF";

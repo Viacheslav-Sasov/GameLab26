@@ -174,6 +174,12 @@ internal static class Program
         Check(colored.Contains("<color=#9CAFFF>int</color>") && colored.Contains("<color=#B7D998>42</color>"), "Keywords and literals receive distinct syntax colors");
         Check(colored.Contains("<color=#83A879>// string example</color>") && colored.Contains("<color=#F2B98D>\"int 2\"</color>"), "Comments and strings are kept intact");
         Check(colored.Contains("<color=#70D2C3>Console</color>") && colored.Contains("<color=#E3D795>WriteLine</color>"), "Types and methods are highlighted");
+        string blockCommented = StudentCode.Highlight("int a = 1; /* string int 5\nConsole.WriteLine */ int b = 2;");
+        Check(blockCommented.Contains("<color=#83A879>/* string int 5\nConsole.WriteLine */</color>") &&
+              blockCommented.Contains("<color=#B7D998>2</color>") && !blockCommented.Contains("<color=#F2B98D>"),
+            "Multi-line comments stay intact and do not color keywords inside");
+        string unterminated = StudentCode.Highlight("int x = 3; /* открытый комментарий");
+        Check(unterminated.Contains("<color=#83A879>/* открытый комментарий</color>"), "Unterminated block comment reaches the end safely");
         Check(StudentCode.Status(0, 1f) == "Сборка успешна" && StudentCode.Status(7, .2f) == "Код вставлен из буфера", "Editor status reflects the activity");
         var fullRoster = new ClassroomSession(new[] {"1","2","3","4","5","6","7","8","9","10","11","12","13"},
             new[] {true,true,true,false,true,true,true,true,true,true,false,true,true});
