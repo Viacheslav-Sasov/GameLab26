@@ -67,7 +67,7 @@ public sealed class StudentComputer : MonoBehaviour
     private float remaining;
     private float duration;
     private float redraw;
-    private int lastPenalty;
+    private int lastPenalty, lastLab = 1;
 
     public void Initialize(int number)
     {
@@ -95,9 +95,18 @@ public sealed class StudentComputer : MonoBehaviour
         if (!IsPresent) return;
         if (Record != null)
         {
-            if (Record.ExtraVariants > lastPenalty)
-                ChangeActivity(StudentActivityRules.RecoveryActivity(random, Activity));
-            lastPenalty = Record.ExtraVariants;
+            if (Record.Lab != lastLab)
+            {
+                lastLab = Record.Lab;
+                lastPenalty = Record.ExtraVariants;
+                ChangeActivity(0);
+            }
+            else
+            {
+                if (Record.ExtraVariants > lastPenalty)
+                    ChangeActivity(StudentActivityRules.RecoveryActivity(random, Activity));
+                lastPenalty = Record.ExtraVariants;
+            }
         }
         remaining -= Time.deltaTime;
         if (remaining <= 0f)
