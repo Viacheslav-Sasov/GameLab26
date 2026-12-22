@@ -32,8 +32,8 @@ internal static class StudentCode
                  "        int sum = 0;\n        foreach (int value in values)\n            sum += value;\n" +
                  "        Console.WriteLine(sum);\n    }\n}",
             2 => "using System;\nusing System.IO;\n\nclass Program\n{\n    static void Main()\n    {\n" +
-                 "        string path = \"input.txt\";\n        string text = File.ReadAllText(path);\n" +
-                 "        string result = text.Trim();\n        File.WriteAllText(\"result.txt\", result);\n" +
+                 "        string path = \"input" + seed + ".txt\";\n        string text = File.ReadAllText(path);\n" +
+                 "        string result = text.Trim();\n        File.WriteAllText(\"result" + variant + ".txt\", result);\n" +
                  "        Console.WriteLine(result);\n    }\n}",
             3 => "using System;\n\nclass Student\n{\n    public string Name = \"Student\";\n    public int Variant = " + variant + ";\n" +
                  "}\n\nclass Program\n{\n    static void Main()\n    {\n        var student = new Student();\n" +

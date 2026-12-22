@@ -163,6 +163,13 @@ internal static class Program
             Check(StudentCode.Build(lab, 4, true, .17f).Length < early.Length &&
                 StudentCode.Build(lab, 4, true, .18f) == complete, "Copied solution appears all at once");
         }
+        for (int lab = 1; lab <= 5; lab++)
+        {
+            string first = StudentCode.Build(lab, 1, false, 1f);
+            string second = StudentCode.Build(lab, 2, false, 1f);
+            Check(first.Substring(first.IndexOf('\n') + 1) != second.Substring(second.IndexOf('\n') + 1),
+                "Program body depends on the variant for lab " + lab);
+        }
         string colored = StudentCode.Highlight("int n = 42; // string example\nConsole.WriteLine(\"int 2\");");
         Check(colored.Contains("<color=#9CAFFF>int</color>") && colored.Contains("<color=#B7D998>42</color>"), "Keywords and literals receive distinct syntax colors");
         Check(colored.Contains("<color=#83A879>// string example</color>") && colored.Contains("<color=#F2B98D>\"int 2\"</color>"), "Comments and strings are kept intact");
