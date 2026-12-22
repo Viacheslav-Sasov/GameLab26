@@ -50,5 +50,10 @@ internal sealed class ClassroomEventPlan
             lessons[lesson] = list.ToArray();
         }
     }
-    public IReadOnlyList<Incident> ForLab(int lab) => lessons[lab - 1];
+    public IReadOnlyList<Incident> ForLab(int lab)
+    {
+        if (lab < 1 || lab > lessons.Length)
+            throw new ArgumentOutOfRangeException(nameof(lab), lab, $"Лабораторная должна быть в диапазоне 1–{lessons.Length}.");
+        return lessons[lab - 1];
+    }
 }

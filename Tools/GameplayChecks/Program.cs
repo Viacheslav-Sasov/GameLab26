@@ -215,6 +215,10 @@ internal static class Program
             differs |= alternative.Count != list.Count || alternative[0].At != list[0].At || alternative[0].Student != list[0].Student;
         }
         Check(differs,"A different session seed changes schedule");
+        bool rejectedLow=false, rejectedHigh=false;
+        try{firstSchedule.ForLab(0);}catch(ArgumentOutOfRangeException){rejectedLow=true;}
+        try{firstSchedule.ForLab(ClassroomSession.LabCount+1);}catch(ArgumentOutOfRangeException){rejectedHigh=true;}
+        Check(rejectedLow && rejectedHigh,"Event plan rejects lab numbers outside the schedule");
         var calc = new DesktopCalculator();
         foreach(string key in new[]{"1","2","+","5","="})calc.Press(key);
         Check(calc.Display=="17","Calculator adds");
