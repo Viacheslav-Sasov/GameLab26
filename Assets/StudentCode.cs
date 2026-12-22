@@ -65,7 +65,8 @@ internal static class StudentCode
 
     internal static string Status(int activity, float progress)
     {
-        if (activity == 7) return progress < .18f ? "Ожидание вставки" : "Код вставлен из буфера";
+        if (activity == 7)
+            return progress < .18f ? "Ожидание вставки" : progress >= .94f ? "Сборка успешна" : "Код вставлен из буфера";
         return progress >= .94f ? "Сборка успешна" : progress >= .88f ? "Сборка проекта…" : "Редактирование";
     }
 

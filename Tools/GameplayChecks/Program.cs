@@ -187,6 +187,8 @@ internal static class Program
               expanded.Contains("<color=#9CAFFF>break</color>") && expanded.Contains("<color=#9CAFFF>throw</color>"),
             "Additional C# keywords are highlighted");
         Check(StudentCode.Status(0, 1f) == "Сборка успешна" && StudentCode.Status(7, .2f) == "Код вставлен из буфера", "Editor status reflects the activity");
+        Check(StudentCode.Status(7, .5f) == "Код вставлен из буфера" && StudentCode.Status(7, .94f) == "Сборка успешна",
+            "Copied code finishes with a successful build status");
         var fullRoster = new ClassroomSession(new[] {"1","2","3","4","5","6","7","8","9","10","11","12","13"},
             new[] {true,true,true,false,true,true,true,true,true,true,false,true,true});
         var firstSchedule = new ClassroomEventPlan(fullRoster, 11);
