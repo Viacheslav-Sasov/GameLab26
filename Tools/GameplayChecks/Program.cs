@@ -180,6 +180,12 @@ internal static class Program
             "Multi-line comments stay intact and do not color keywords inside");
         string unterminated = StudentCode.Highlight("int x = 3; /* открытый комментарий");
         Check(unterminated.Contains("<color=#83A879>/* открытый комментарий</color>"), "Unterminated block comment reaches the end safely");
+        string expanded = StudentCode.Highlight("var items = new List<string>();\ntry { switch (items.Count) { case 0: break; default: throw new Exception(); } } finally { }");
+        Check(expanded.Contains("<color=#70D2C3>List</color>") && expanded.Contains("<color=#70D2C3>Exception</color>"),
+            "Common collection and framework types are highlighted");
+        Check(expanded.Contains("<color=#9CAFFF>switch</color>") && expanded.Contains("<color=#9CAFFF>case</color>") &&
+              expanded.Contains("<color=#9CAFFF>break</color>") && expanded.Contains("<color=#9CAFFF>throw</color>"),
+            "Additional C# keywords are highlighted");
         Check(StudentCode.Status(0, 1f) == "Сборка успешна" && StudentCode.Status(7, .2f) == "Код вставлен из буфера", "Editor status reflects the activity");
         var fullRoster = new ClassroomSession(new[] {"1","2","3","4","5","6","7","8","9","10","11","12","13"},
             new[] {true,true,true,false,true,true,true,true,true,true,false,true,true});

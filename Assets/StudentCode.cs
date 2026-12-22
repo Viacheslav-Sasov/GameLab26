@@ -10,11 +10,17 @@ internal static class StudentCode
     {
         "using", "namespace", "class", "public", "private", "static", "void", "int", "double",
         "string", "bool", "var", "new", "foreach", "in", "for", "while", "if", "else",
-        "return", "true", "false", "null", "this", "get", "set", "internal", "readonly"
+        "return", "true", "false", "null", "this", "get", "set", "internal", "readonly",
+        "switch", "case", "default", "break", "continue", "do", "try", "catch", "finally", "throw",
+        "override", "virtual", "abstract", "sealed", "interface", "struct", "enum", "const", "out", "ref",
+        "params", "is", "as", "base", "typeof", "nameof", "long", "float", "decimal", "char",
+        "byte", "sbyte", "short", "ushort", "uint", "ulong", "object"
     };
     private static readonly HashSet<string> Types = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Console", "File", "ArrayList", "Program", "Student", "Math", "DateTime", "System"
+        "Console", "File", "ArrayList", "Program", "Student", "Math", "DateTime", "System",
+        "List", "Dictionary", "HashSet", "IEnumerable", "IReadOnlyList", "String", "Exception",
+        "StringBuilder", "Regex", "Random", "Directory", "Path", "Encoding"
     };
     private static readonly Regex Tokens = new Regex(
         @"/\*[\s\S]*?(?:\*/|$)|//[^\r\n]*|""(?:\\.|[^""\\\r\n])*""?|'(?:\\.|[^'\\\r\n])*'?|\b\d+(?:\.\d+)?\b|[\p{L}_][\p{L}\p{Nd}_]*|[{}();,=.\[\]+\-*/%]",
