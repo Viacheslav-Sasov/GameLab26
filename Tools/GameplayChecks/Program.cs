@@ -214,6 +214,16 @@ internal static class Program
         Check(!guarded.WriteNote(-5, "Текст") && !guarded.WriteNote(15, "Текст") && guarded.Notice.Contains("Неверный"),
             "Invalid note targets are rejected");
 
+        // Written remarks belong to one lab and are cleared on the student's screen when a new lab starts.
+        var remarkLab = Session();
+        Check(remarkLab.Report(remarkLab.Capture(0, 1, 5, "ИИ", "ответ", 2)), "Remark for new-lab reset can be issued");
+        Check(remarkLab.WriteNote(0, "Не списываем"), "Note before new lab is saved");
+        Check(remarkLab.StartNextLab(), "Next lab starts after a written remark");
+        Check(!remarkLab.Students[0].HasRemark && remarkLab.Students[0].Note == null,
+            "A new lab clears the written remark and allows a fresh remark only after a new violation");
+        Check(remarkLab.Reports.Count == 1, "The board keeps the previous lab's remark");
+        Check(!remarkLab.WriteNote(0, "Без нового замечания"), "A remark from the previous lab cannot be reused");
+
         Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, five labs, phones, classroom events, paperwork, code editor, random events, desktop apps).");
     }
 }

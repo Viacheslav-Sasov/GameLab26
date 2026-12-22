@@ -176,6 +176,8 @@ internal sealed class ClassroomSession
             student.Variant = student.BaseVariant;
             student.ExtraVariants = 0;
             student.Mark = Attendance.Unchecked;
+            student.HasRemark = false;
+            student.Note = null;
         }
         ResetPhones();
         Notice = $"Начата лабораторная № {Lab}. Варианты обновлены.";
