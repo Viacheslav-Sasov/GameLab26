@@ -189,7 +189,7 @@ internal sealed class TeacherDesktopApps
         if(archiveIndex>=0)
         {
             var item=items[archiveIndex];
-            detailCaption.text=$"ПК-{item.StudentIndex+1:00} · {item.ActivityName}";
+            detailCaption.text=$"ПК-{item.StudentIndex+1:00} · ЛР № {item.Lab} · {item.ActivityName}";
             archiveScreen.ShowEvidence(item);return;
         }
         archivePage=Mathf.Clamp(archivePage,0,Mathf.Max(0,(items.Count-1)/6));
@@ -203,7 +203,7 @@ internal sealed class TeacherDesktopApps
             archiveRows[i].gameObject.SetActive(index>=0);
             if(index<0)continue;
             var item=items[index];
-            archiveLabels[i].text=$"ПК-{item.StudentIndex+1:00}   {item.ActivityName}   ·   {item.CapturedAt:0} с   ·   {(item.Reported?"Оформлен":"Сохранён")}";
+            archiveLabels[i].text=$"ПК-{item.StudentIndex+1:00} · ЛР {item.Lab} · {item.ActivityName} · {item.CapturedAt:0} с · {(item.Reported?"Оформлен":"Сохранён")}";
         }
     }
     private void RefreshNote()

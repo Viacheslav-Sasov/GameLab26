@@ -312,7 +312,7 @@ internal sealed class ClassroomJournal
         {
             var item = session.Reports[snapshotIndex];
             boardPage = (count - 1 - snapshotIndex) / boardCards.Length;
-            snapshotCaption.text = $"{session.Students[item.StudentIndex].Name}  ·  {item.ActivityName}  ·  {item.CapturedAt:0} с";
+            snapshotCaption.text = $"{session.Students[item.StudentIndex].Name}  ·  ЛР № {item.Lab}  ·  {item.ActivityName}  ·  {item.CapturedAt:0} с";
             snapshotScreen.ShowEvidence(item);
             photoNumber.text = $"{count - snapshotIndex} / {count}";
             newer.gameObject.SetActive(snapshotIndex < count - 1);
@@ -352,7 +352,7 @@ internal sealed class ClassroomJournal
             ClassroomSession.Student student = session.Students[report.StudentIndex];
             boardNames[i].text = student.Name;
             boardReasons[i].text = report.ActivityName;
-            boardLabels[i].text = $"ЛР {report.ReportedLab} · {report.CapturedAt:0} с   ·   " + (report.Activity == 13 ? "Открыть запись" : "Открыть снимок");
+            boardLabels[i].text = $"ЛР {report.Lab} · {report.CapturedAt:0} с   ·   " + (report.Activity == 13 ? "Открыть запись" : "Открыть снимок");
 
         }
     }
