@@ -127,9 +127,11 @@ internal static class Program
         // Every README classroom incident is actionable; absences and duplicates do not award penalties.
         var events = Session();
         Check(events.ReportClassroomEvent(0, 0, 5), "Hoodie incident can be reported");
-        Check(!events.ReportClassroomEvent(0, 0, 6), "Duplicate incident is rejected");
-        Check(!events.ReportClassroomEvent(1, 1, 6), "An absent student cannot enter");
-        Check(!events.ReportClassroomEvent(2, 0, 7), "A student wearing a sweatshirt cannot be penalized for a hoodie");
+        Check(!events.ReportClassroomEvent(0, 0, 6) && events.Notice.Contains("уже оформлено"), "Duplicate incident is rejected with an explanation");
+        Check(!events.ReportClassroomEvent(1, 1, 6) && events.Notice.Contains("пустует"), "An absent student cannot enter");
+        Check(!events.ReportClassroomEvent(2, 0, 7) && events.Notice.Contains("капюшон"), "A student wearing a sweatshirt cannot be penalized for a hoodie");
+        Check(!events.ReportClassroomEvent(-1, 0, 7) && events.Notice.Contains("Неверный"), "Invalid event index is rejected");
+        Check(!events.ReportClassroomEvent(0, 99, 7) && events.Notice.Contains("тип события"), "Unknown event kind is rejected");
         Check(events.ReportClassroomEvent(0, 1, 8), "Wrong-foot incident can be reported");
         Check(events.ReportClassroomEvent(2, 2, 9), "Noise incident can be reported");
         Check(events.Reports.Count == 3 && events.Students[0].ExtraVariants == 2 && events.Students[2].ExtraVariants == 1,

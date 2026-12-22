@@ -295,10 +295,13 @@ internal sealed class ClassroomSession
     // These are fictional classroom incidents, separate from captured computer screens.
     public bool ReportClassroomEvent(int index, int kind, float time)
     {
-        if (!ValidIndex(index) || !Students[index].IsPresent || kind < 0 || kind > 2)
-            return false;
-        if (kind == 0 && (index + 1) % 3 == 0) return false; // matches the avatar's hoodie
-        if (!classroomEvents.Add($"{Lab}:{index}:{kind}")) return false;
+        if (!ValidIndex(index)) { Notice = "Неверный номер ученика."; return false; }
+        if (!Students[index].IsPresent) { Notice = "Рабочее место пустует — событие нельзя оформить."; return false; }
+        if (kind < 0 || kind > 2) { Notice = "Неизвестный тип события."; return false; }
+        if (kind == 0 && (index + 1) % 3 == 0)
+        { Notice = "У этого ученика нет кофты с капюшоном."; return false; } // matches the avatar's hoodie
+        if (!classroomEvents.Add($"{Lab}:{index}:{kind}"))
+        { Notice = "Это событие уже оформлено."; return false; }
         string reason = new[] { "Кофта с капюшоном", "Вход не с той ноги", "Шум в кабинете" }[kind];
         var item = new Evidence(index, -1, 13, reason,
             $"Лабораторная № {Lab}\n{Students[index].Name}\n{reason}\nДополнительный вариант назначен.", time, "Событие в кабинете", 0f, Lab);
