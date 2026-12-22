@@ -41,4 +41,10 @@ internal static class StudentActivityRules
 
     internal static float Duration(Random random) =>
         MinDuration + (float)random.NextDouble() * (MaxDuration - MinDuration);
+
+    internal static int RecoveryActivity(Random random, int current)
+    {
+        int activity = random.Next(5);
+        return activity == current ? (activity + 1) % 5 : activity;
+    }
 }

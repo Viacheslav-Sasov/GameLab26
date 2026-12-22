@@ -356,6 +356,15 @@ internal static class Program
             "Activity durations vary across the whole interval");
         Check(Math.Abs(StudentActivityRules.Duration(new Random(5)) - StudentActivityRules.Duration(new Random(5))) < 0.0001f,
             "Activity duration is deterministic for the same random seed");
+        var recoveryRandom = new Random(9);
+        for (int current = -1; current < StudentActivityRules.ActivityCount; current++)
+            for (int attempt = 0; attempt < 30; attempt++)
+            {
+                int recovered = StudentActivityRules.RecoveryActivity(recoveryRandom, current);
+                Check(recovered >= 0 && recovered <= 4 && recovered != current &&
+                      StudentActivityRules.IsProductive(recovered),
+                    "A penalized student returns to productive work different from the current activity");
+            }
 
         Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, five labs, phones, classroom events, paperwork, code editor, random events, desktop apps).");
     }
