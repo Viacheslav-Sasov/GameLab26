@@ -36,9 +36,11 @@ internal sealed class ClassroomSession
         public readonly float CapturedAt;
         public readonly string Application;
         public readonly float Progress;
+        public readonly int Lab;
         public bool Reported { get; internal set; }
         public int ReportedLab { get; internal set; }
-        internal Evidence(int student, int revision, int activity, string name, string content, float time, string application, float progress)
+        internal Evidence(int student, int revision, int activity, string name, string content, float time,
+            string application, float progress, int lab)
         {
             StudentIndex = student;
             Revision = revision;
@@ -48,6 +50,7 @@ internal sealed class ClassroomSession
             CapturedAt = time;
             Application = application;
             Progress = progress;
+            Lab = lab;
         }
     }
     public readonly Student[] Students;
@@ -237,7 +240,7 @@ internal sealed class ClassroomSession
         // One incident is one activity episode, even if photographed repeatedly.
         foreach (Evidence item in evidence)
             if (item.StudentIndex == index && item.Revision == revision) return item;
-        Evidence captured = new Evidence(index, revision, activity, name, content, time, application, progress);
+        Evidence captured = new Evidence(index, revision, activity, name, content, time, application, progress, Lab);
         evidence.Add(captured);
         return captured;
     }
@@ -245,6 +248,8 @@ internal sealed class ClassroomSession
     {
         if (item == null || !evidence.Contains(item))
         { Notice = "Сначала зафиксируйте экран этого ученика."; return false; }
+        if (item.Lab != Lab)
+        { Notice = $"Снимок сделан на лабораторной № {item.Lab}. Оформить его можно было только тогда."; return false; }
         if (item.Reported)
         { Notice = "Это нарушение уже оформлено."; return false; }
         if (!IsSuspicious(item.Activity))
@@ -263,7 +268,7 @@ internal sealed class ClassroomSession
         if (!classroomEvents.Add($"{Lab}:{index}:{kind}")) return false;
         string reason = new[] { "Кофта с капюшоном", "Вход не с той ноги", "Шум в кабинете" }[kind];
         var item = new Evidence(index, -1, 13, reason,
-            $"Лабораторная № {Lab}\n{Students[index].Name}\n{reason}\nДополнительный вариант назначен.", time, "Событие в кабинете", 0f);
+            $"Лабораторная № {Lab}\n{Students[index].Name}\n{reason}\nДополнительный вариант назначен.", time, "Событие в кабинете", 0f, Lab);
         ApplyPenalty(item);
         return true;
     }

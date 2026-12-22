@@ -239,6 +239,16 @@ internal static class Program
         Check(verified.StartNextLab() && !verified.CurrentAttendanceVerified && verified.VerifiedAttendanceLabs == 1,
             "Verification is tracked per lab and history is kept");
 
+        // Evidence belongs to the lab in which it was captured and cannot be used to penalize a later lab.
+        var stale = Session();
+        var oldShot = stale.Capture(0, 50, 8, "Онлайн-игра", "SNAKE", 5);
+        Check(oldShot != null && oldShot.Lab == 1, "Evidence remembers its lab");
+        Check(stale.StartNextLab(), "Second lab starts after capturing evidence");
+        Check(!stale.Report(oldShot) && stale.Reports.Count == 0 && stale.Students[0].ExtraVariants == 0 &&
+              stale.Notice.Contains("лаборатор"), "Evidence from a previous lab cannot be reported in the new lab");
+        var freshShot = stale.Capture(0, 51, 8, "Онлайн-игра", "SNAKE", 9);
+        Check(freshShot != null && freshShot.Lab == 2 && stale.Report(freshShot), "Fresh evidence in the current lab is reportable");
+
         Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, five labs, phones, classroom events, paperwork, code editor, random events, desktop apps).");
     }
 }
