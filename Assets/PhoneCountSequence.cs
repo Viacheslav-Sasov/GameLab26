@@ -244,7 +244,7 @@ internal sealed class PhoneCountSequence
                     session.SubmitMissingPhones();
                     foreach (int index in missing) session.Students[index].RollCallUntil = 0;
                     asked = false; missing = Array.Empty<int>(); answerUntil = 0;
-                    ArrangePhones(); completed = false; offeredAt = Time.unscaledTime;
+                    ArrangePhones();
                 }
                 refreshJournal?.Invoke();
             }
