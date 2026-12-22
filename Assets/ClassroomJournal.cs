@@ -305,6 +305,7 @@ internal sealed class ClassroomJournal
         formHeading.text = $"Отчёт о занятии · ЛР № {session.Lab}";
         for (int i = 0; i < 3; i++) formValues[i].text = draftCounts[i].ToString();
         formNotice.text = formDirty ? "Сверьте журнал присутствующих и замечания за текущую лабораторную."
+            : session.AllReportsSubmitted ? "Все отчёты приняты. " + session.Summary
             : session.LessonReportSubmitted ? $"Отчёт принят · Всего сдано: {session.SubmittedReports}/5" : session.Notice;
         int count = session.Reports.Count;
         if (snapshotPanel.gameObject.activeSelf)
