@@ -69,8 +69,6 @@ internal sealed class ClassroomSession
     public int AnnouncementVersion { get; private set; }
     public int AnnouncedStudent { get; private set; } = -1;
     public string Announcement { get; private set; } = "";
-    public string SpokenAnnouncement { get; private set; } = "";
-    public string AnnouncementVoiceKey { get; private set; } = "";
     private readonly HashSet<string> classroomEvents = new();
     private readonly bool[] submittedReports = new bool[LabCount];
     private readonly bool[] attendanceVerified = new bool[LabCount];
@@ -146,8 +144,6 @@ internal sealed class ClassroomSession
         if (missing.Count > 0)
         {
             Announcement = "Кто не сдал телефон?";
-            SpokenAnnouncement = "Так, кто не сдал телефон?";
-            AnnouncementVoiceKey = "phones_question";
             AnnouncedStudent = -1; AnnouncementVersion++;
             Notice = "Не сдали телефоны: " + string.Join(", ", names) + ".";
         }
@@ -392,32 +388,8 @@ internal sealed class ClassroomSession
         Notice = $"{student.Name}: замечание оформлено, назначен вариант {student.Variant}.";
         AnnouncedStudent = item.StudentIndex;
         Announcement = $"{student.Name}: {item.ActivityName}. Дополнительный вариант № {student.Variant}.";
-        string name = student.Name.Split(' ')[0];
-        var (line, key) = RemarkLine(item.Activity, item.ActivityName);
-        SpokenAnnouncement = $"{name}, {line} Дополнительный вариант.";
-        AnnouncementVoiceKey = key;
         AnnouncementVersion++;
         return true;
-    }
-    // Short, conversational remarks fit the four-second display better than reading a formal report aloud.
-    private static (string Line, string Key) RemarkLine(int activity, string reason)
-    {
-        switch (activity)
-        {
-            case 5: return ("работаем самостоятельно.", "ai");
-            case 6: return ("почту закрываем.", "mail");
-            case 7: return ("готовый код не копируем.", "copy");
-            case 8: return ("игру закрываем.", "game");
-            case 9: return ("не рисуем, работаем.", "drawing");
-            case 10: return ("приступайте к работе.", "idle");
-            case 12: return ("лабораторную нужно закончить.", "unfinished");
-            case 13:
-                if (reason == "Кофта с капюшоном") return ("капюшон снимите.", "hood");
-                if (reason == "Вход не с той ноги") return ("с другой ноги надо было.", "wrong_foot");
-                if (reason == "Шум в кабинете") return ("потише, пожалуйста.", "noise");
-                break;
-        }
-        return ("продолжаем работать.", "remark");
     }
     // The written remark is attached to one student and is shown only on that student's screen.
     public bool WriteNote(int index, string text)

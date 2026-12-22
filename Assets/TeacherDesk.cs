@@ -75,7 +75,7 @@ public sealed class TeacherDesk : MonoBehaviour
             gameObject, computerInterface.RefreshJournal, classroomMusic);
         computerInterface.ConnectPlayer(classroomEvents);
         rollCall = new RollCallSequence(view, students, computerInterface.Session, computerInterface.ScreenFont,
-            computerInterface.RefreshJournal, classroomEvents.CallStudent, classroomEvents.StopRollCallSpeech);
+            computerInterface.RefreshJournal);
         computerInterface.StartRollCall = rollCall.Start;
         gameScreens = new ClassroomGameScreens(computerInterface.ScreenFont, gameObject.scene.buildIndex, computerInterface.Session);
         powerGlow = CreatePowerGlow();

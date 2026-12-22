@@ -128,7 +128,7 @@ internal static class Program
         int[] missingPhones = phones.AskMissingPhones();
         Check(missingPhones.Length == 1 && missingPhones[0] == 0, "A student who hid a phone can still admit it");
         Check(phones.TrayPhoneCount == 1, "Asking alone does not surrender a phone");
-        Check(phones.Notice.Contains("Иванов") && phones.Announcement.Contains("Кто не сдал"), "Question identifies missing owners and triggers speech");
+        Check(phones.Notice.Contains("Иванов") && phones.Announcement.Contains("Кто не сдал"), "Question identifies missing owners and displays the announcement");
         Check(phones.SubmitMissingPhones() == 1 && phones.TrayPhoneCount == 2, "Surrender transfers the phone into the tray");
         Check(phones.MissingPhoneCount == 0 && phones.AskMissingPhones().Length == 0 && phones.Notice.Contains("Все телефоны сданы"),
             "No absent student is asked for a phone and the empty list is reported");

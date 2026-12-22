@@ -11,11 +11,10 @@ internal sealed class ClassroomEvents
     private readonly AudioSource music, noise, alert;
     private readonly AudioClip tune, chatter, eventCue;
     private readonly AudioClip[] playlist;
-    private readonly ClassroomSpeech speech;
     private int track;
     private bool musicRequested, musicStarted;
     private int lab, eventIndex, student = -1, announcementVersion;
-    private float lessonTime, eventUntil, announcementUntil, rollCallSpeechUntil;
+    private float lessonTime, eventUntil, announcementUntil;
     private GUIStyle label, strong;
     private readonly ClassroomEventPlan plan;
     private IReadOnlyList<ClassroomEventPlan.Incident> schedule;
@@ -33,7 +32,6 @@ internal sealed class ClassroomEvents
         this.session = session;
         this.font = font;
         this.refresh = refresh;
-        speech = new ClassroomSpeech(owner);
         plan = new ClassroomEventPlan(session, Guid.NewGuid().GetHashCode());
         music = owner.AddComponent<AudioSource>();
         music.playOnAwake = false;
@@ -61,19 +59,6 @@ internal sealed class ClassroomEvents
         alert.playOnAwake = false;
         alert.volume = .48f;
         eventCue = MakeEventCue();
-    }
-
-    internal void CallStudent(string surname)
-    {
-        if (string.IsNullOrWhiteSpace(surname)) return;
-        rollCallSpeechUntil = Time.unscaledTime + 1.8f;
-        speech.Speak(surname + "?");
-    }
-
-    internal void StopRollCallSpeech()
-    {
-        rollCallSpeechUntil = 0;
-        speech.Stop();
     }
 
     internal int Track => track;
@@ -106,15 +91,12 @@ internal sealed class ClassroomEvents
 
     internal void Tick(bool suspended)
     {
-        speech.Tick();
         if (musicRequested && !music.isPlaying && music.clip.loadState == AudioDataLoadState.Loaded)
             PlayTrack(track + 1);
-        music.volume = Time.unscaledTime < Mathf.Max(announcementUntil, rollCallSpeechUntil) ? .13f : .32f;
         if (announcementVersion != session.AnnouncementVersion)
         {
             announcementVersion = session.AnnouncementVersion;
             announcementUntil = Time.unscaledTime + 4f;
-            speech.Speak(session.SpokenAnnouncement, session.AnnouncementVoiceKey);
             foreach (var student in session.Students)
                 if (student.IsPresent) student.AttentionUntil = Time.time + 4f;
             refresh?.Invoke();
@@ -287,13 +269,11 @@ internal sealed class ClassroomEvents
         if (music) music.Stop();
         if (noise) noise.Stop();
         if (alert) alert.Stop();
-        speech.Stop();
     }
 
     internal void Dispose()
     {
         StopAudio();
-        speech.Dispose();
         UnityEngine.Object.Destroy(eventCue);
         if (tune != null) UnityEngine.Object.Destroy(tune);
         UnityEngine.Object.Destroy(chatter);

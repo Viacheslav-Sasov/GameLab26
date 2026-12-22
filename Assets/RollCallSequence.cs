@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// An interactive roll call: the teacher calls each name, observes the room, and chooses a mark.
+// An interactive roll call: the player reads each name, observes the room, and chooses a mark.
 internal sealed class RollCallSequence
 {
     private readonly Camera camera;
@@ -10,8 +10,6 @@ internal sealed class RollCallSequence
     private readonly ClassroomSession session;
     private readonly Font font;
     private readonly Action refresh;
-    private readonly Action<string> callStudent;
-    private readonly Action stopSpeech;
     private int index;
     private float questionAt, startFov;
     private Pose original, from, target;
@@ -34,10 +32,9 @@ internal sealed class RollCallSequence
     private Rect Left => new(Card.x+12*Scale, Card.yMax-47*Scale, (Card.width-32*Scale)*.5f, 35*Scale);
     private Rect Right => new(Card.center.x+4*Scale, Left.y, Left.width, Left.height);
 
-    internal RollCallSequence(Camera camera, StudentComputer[] stations, ClassroomSession session, Font font, Action refresh, Action<string> callStudent, Action stopSpeech)
+    internal RollCallSequence(Camera camera, StudentComputer[] stations, ClassroomSession session, Font font, Action refresh)
     {
         this.camera = camera; this.stations = stations; this.session = session; this.font = font; this.refresh = refresh;
-        this.callStudent = callStudent; this.stopSpeech = stopSpeech;
     }
 
     internal void Start()
@@ -54,7 +51,6 @@ internal sealed class RollCallSequence
     {
         from = new Pose(camera.transform.position, camera.transform.rotation);
         questionAt = Time.unscaledTime;
-        if (!Finished) callStudent?.Invoke(session.Students[index].Name.Split(' ')[0]);
         if (Finished || index >= stations.Length)
         {
             target = original;
@@ -93,7 +89,6 @@ internal sealed class RollCallSequence
     {
         if (!Active) return;
         if (!Finished) session.Students[index].RollCallUntil = 0;
-        stopSpeech?.Invoke();
         camera.transform.SetPositionAndRotation(original.position, original.rotation);
         camera.fieldOfView = startFov;
         Active = false;
