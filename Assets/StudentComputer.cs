@@ -72,8 +72,7 @@ public sealed class StudentComputer : MonoBehaviour
     {
         Number = number;
         random = new System.Random(number * 7919);
-        int initial = (number - 1) % Activities.Length;
-        ChangeActivity(initial == 9 ? 2 : initial);
+        ChangeActivity(StudentActivityRules.InitialActivity(number));
     }
 
     internal void Observe(StudentScreenView screen)
@@ -95,23 +94,7 @@ public sealed class StudentComputer : MonoBehaviour
         if (!IsPresent) return;
         remaining -= Time.deltaTime;
         if (remaining <= 0f)
-        {
-            int roll = random.Next(1000);
-            // Separate failed submission and unfinished work from productive work and idle time.
-            int next;
-            if (roll < 815)
-            {
-                next = random.Next(6);
-                if (next == 5) next = 11;
-            }
-            else
-            {
-                next = random.Next(5, 12);
-                if (next == 11) next = 12;
-            }
-            if (next == Activity) next = (Activity + 1) % 5;
-            ChangeActivity(next);
-        }
+            ChangeActivity(StudentActivityRules.NextActivity(random, Activity));
         Progress = 1f - remaining / duration;
         redraw -= Time.deltaTime;
         if (redraw > 0f) return;

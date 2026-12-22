@@ -318,6 +318,31 @@ internal static class Program
               summary.Summary.Contains("журнал проверен: 0/5") && summary.Summary.Contains("телефонов найдено: 0"),
             "Lesson summary reflects mixed incident sources");
 
+        // Student activity selection is pure and testable outside Unity.
+        var activityRandom = new Random(12345);
+        var seenActivities = new bool[StudentActivityRules.ActivityCount];
+        int studentActivity = StudentActivityRules.InitialActivity(1);
+        Check(StudentActivityRules.InitialActivity(10) == 2 && StudentActivityRules.InitialActivity(11) == 10 &&
+              StudentActivityRules.InitialActivity(12) == 11 && StudentActivityRules.InitialActivity(13) == 12,
+            "Initial station activity follows the old workstation mapping");
+        for (int step = 0; step < 5000; step++)
+        {
+            int nextActivity = StudentActivityRules.NextActivity(activityRandom, studentActivity);
+            Check(nextActivity >= 0 && nextActivity < StudentActivityRules.ActivityCount && nextActivity != studentActivity,
+                "Activity selection stays in range and changes every time");
+            seenActivities[nextActivity] = true;
+            studentActivity = nextActivity;
+        }
+        Check(Array.TrueForAll(seenActivities, value => value), "All student activities are reachable");
+        for (int kind = 0; kind < StudentActivityRules.ActivityCount; kind++)
+            Check(StudentActivityRules.IsSuspicious(kind) == ClassroomSession.IsSuspicious(kind),
+                "Activity rules agree with classroom suspicion checks for kind " + kind);
+        Check(StudentActivityRules.IsProductive(0) && StudentActivityRules.IsProductive(11) &&
+              !StudentActivityRules.IsProductive(5) && !StudentActivityRules.IsProductive(12) &&
+              StudentActivityRules.IsSuspicious(5) && StudentActivityRules.IsSuspicious(12) &&
+              !StudentActivityRules.IsSuspicious(11),
+            "Productive and suspicious activities are classified consistently");
+
         Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, five labs, phones, classroom events, paperwork, code editor, random events, desktop apps).");
     }
 }
