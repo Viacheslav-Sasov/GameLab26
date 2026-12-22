@@ -34,6 +34,7 @@ internal sealed class VeyonMonitor
     private int selected = -1;
     private string draft = "";
     private bool noteOpen;
+    private int seenLab;
     private Keyboard typedOn;
     public bool Visible => root.gameObject.activeSelf;
     public bool Typing => noteOpen;
@@ -41,6 +42,7 @@ internal sealed class VeyonMonitor
     public VeyonMonitor(Transform desktop, Font font, StudentComputer[] students, ClassroomSession session)
     {
         this.session = session;
+        seenLab = session.Lab;
         evidence = new ClassroomSession.Evidence[students.Length];
         this.students = students;
         this.font = font;
@@ -48,7 +50,8 @@ internal sealed class VeyonMonitor
         ComputerUI.Panel(root, "Заголовок", Vector2.zero, new Vector2(920, 54), new Color32(35, 64, 88, 255));
         ComputerUI.Label(root, font, "Veyon Master  ·  Кабинет информатики", new Vector2(18, 10), new Vector2(790, 36), 30, Color.white);
         close = Button(root, "×", new Vector2(860, 8), new Vector2(46, 38), 28);
-        heading = ComputerUI.Label(root, font, $"Компьютеры учеников  ·  В сети: {students.Length}  ·  Нажмите на экран", new Vector2(18, 62), new Vector2(884, 28), 22, new Color32(35, 64, 88, 255));
+        int online = System.Array.FindAll(students, student => student.IsPresent).Length;
+        heading = ComputerUI.Label(root, font, $"Компьютеры учеников  ·  В сети: {online} из {students.Length}  ·  Нажмите на экран", new Vector2(18, 62), new Vector2(884, 28), 22, new Color32(35, 64, 88, 255));
         grid = ComputerUI.Rect(root, "Все компьютеры", new Vector2(18, 96), new Vector2(884, 320));
         tiles = new RectTransform[students.Length];
         for (int i = 0; i < students.Length; i++)
@@ -150,7 +153,7 @@ internal sealed class VeyonMonitor
             {
                 if (session.Report(evidence[selected]))
                 {
-                    if (students[selected].Activity >= 5) students[selected].ResumeCoursework();
+                    if (ClassroomSession.IsSuspicious(students[selected].Activity)) students[selected].ResumeCoursework();
                     ShowSnapshot(false);
                 }
                 notes.text = session.Notice;
@@ -201,6 +204,18 @@ internal sealed class VeyonMonitor
     // Characters arrive from the Input System so the teacher can type the remark in any layout.
     public void Tick()
     {
+        if (session.Lab != seenLab)
+        {
+            seenLab = session.Lab;
+            CloseNote();
+            System.Array.Clear(evidence, 0, evidence.Length);
+            if (selected >= 0)
+            {
+                ShowSnapshot(false);
+                notes.text = EvidenceText(selected);
+                UpdateNoteButton();
+            }
+        }
         HookKeyboard();
         Keyboard keyboard = Keyboard.current;
         if (!noteOpen || keyboard == null) return;
@@ -308,7 +323,7 @@ internal sealed class VeyonMonitor
         if (!visible) enlarged.Refresh(students[selected]);
         viewSnapshot.gameObject.SetActive(item != null);
         snapshotButtonLabel.text = visible ? "К прямому эфиру" : "Открыть снимок";
-        heading.text = students[selected].ComputerName + (visible ? $"  ·  Снимок · {item.CapturedAt:0} с"
+        heading.text = students[selected].ComputerName + (visible ? $"  ·  Снимок · ЛР № {item.Lab} · {item.CapturedAt:0} с"
             : student.Locked ? "  ·  ПК заблокирован" : "  ·  Наблюдение в реальном времени");
     }
 
@@ -334,7 +349,7 @@ internal sealed class VeyonMonitor
             : "Нет подключения.\nРабочее место пустует.\n\nОтметьте отсутствие в Classroom → Участники.") + line;
         string status = item.AssignedVariant > 0 ? $"Назначен вариант {item.AssignedVariant}"
             : item.Reported ? "На доске почёта" : item.ActivityName;
-        return $"Снимок · {item.CapturedAt:0} с\n{status}" + line;
+        return $"Снимок · ЛР № {item.Lab} · {item.CapturedAt:0} с\n{status}" + line;
     }
 
     private static bool Contains(RectTransform rect, Vector3 point) => rect.rect.Contains(rect.InverseTransformPoint(point));

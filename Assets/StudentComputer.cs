@@ -7,19 +7,22 @@ public sealed class StudentComputer : MonoBehaviour
 {
     public static readonly string[] Activities = {
         "Лабораторная", "Методичка", "Отчёт", "Сдача работы", "Таблица вариантов",
-        "ИИ-помощник", "Почта", "Готовый код", "Онлайн-игра", "Баловство", "Безделье"
+        "ИИ-помощник", "Почта", "Готовый код", "Онлайн-игра", "Рисование", "Безделье",
+        "Попытка сдачи", "Лабораторная не выполнена"
     };
     private static readonly string[] Applications = {
-        "IDE · Program.cs", "Методичка.pdf", "Отчёт.docx", "Google Classroom", "Варианты · Таблица",
-        "Google · ИИ", "Входящие · Почта", "IDE · Solution.cs", "Snake Online", "Баловство", "Рабочий стол"
+        "Visual Studio · Program.cs", "Методичка.pdf", "Отчёт.docx", "Google Classroom", "Варианты · Таблица",
+        "Google · ИИ", "Входящие · Почта", "Visual Studio · Solution.cs", "Snake Online", "Рисование", "Рабочий стол",
+        "Проверка работы", "Лабораторная · Не выполнена"
     };
     public int Number { get; private set; }
-    internal const int Waiting = 11;
+    internal const int Waiting = -1;
     public int Activity { get; private set; } = Waiting;
     private int activeLab;
     public float Progress { get; private set; }
     public int Revision { get; private set; }
     public bool IsPresent => Number != 4 && Number != 11;
+    internal Vector3 SeatPosition { get; set; }
     internal ClassroomSession.Student Record { get; set; }
     public string StudentName => Roster[Number - 1].Name;
     internal bool UsesLongHair => Roster[Number - 1].LongHair;
@@ -45,13 +48,28 @@ public sealed class StudentComputer : MonoBehaviour
         ("Тарасик Дарья", true),
         ("Федай Захар", false),
         ("Чинокалов Евгений", false),
-        ("Шавлюк Егор", false)
+        ("Шавлюк Егор", false),
+        ("Марцова Ульяна", true),
+        ("Ярмак Татьяна", true)
     };
+
+    // Assign the complete roster to the available places once per game.
+    // Places 4 and 11 remain empty; two more students have no assigned PC.
+    internal static void ShuffleRoster()
+    {
+        var rng = new System.Random();
+        for (int i = Roster.Length - 1; i > 0; i--)
+        {
+            int j = rng.Next(i + 1);
+            (Roster[i], Roster[j]) = (Roster[j], Roster[i]);
+        }
+    }
     private readonly List<StudentScreenView> views = new();
     private System.Random random;
     private float remaining;
     private float duration;
     private float redraw;
+    private int lastPenalty;
 
     public void Initialize(int number)
     {
@@ -69,7 +87,7 @@ public sealed class StudentComputer : MonoBehaviour
     {
         Revision++;
         Activity = activity;
-        duration = remaining = 22f + (float)random.NextDouble() * 23f;
+        duration = remaining = StudentActivityRules.Duration(random);
         Progress = 0f;
     }
 
@@ -85,22 +103,18 @@ public sealed class StudentComputer : MonoBehaviour
         if (activeLab != LabNumber)
         {
             activeLab = LabNumber;
+            lastPenalty = Record.ExtraVariants;
             ChangeActivity(activeLab == 0 ? Waiting : 4);
             remaining = duration = 4f + Number * .35f;
             RefreshScreens();
         }
         if (activeLab == 0 || Record.Locked) return;
+        if (Record.ExtraVariants > lastPenalty)
+            ChangeActivity(StudentActivityRules.RecoveryActivity(random, Activity));
+        lastPenalty = Record.ExtraVariants;
         remaining -= Time.deltaTime;
         if (remaining <= 0f)
-        {
-            int roll = random.Next(1000);
-            // 0.5% for mischief, 18% for other distractions, 81.5% for coursework.
-            int next = roll < 815 ? random.Next(5) : roll < 995 ? random.Next(5, 10) : 9;
-            if (roll < 995 && next == 9) next = 10;
-            if (next == Activity) next = (Activity + 1) % 5;
-            ChangeActivity(next);
-            redraw = 0f;
-        }
+            ChangeActivity(StudentActivityRules.NextActivity(random, Activity));
         Progress = 1f - remaining / duration;
         redraw -= Time.deltaTime;
         if (redraw > 0f) return;
@@ -124,17 +138,19 @@ public sealed class StudentComputer : MonoBehaviour
         int step = Mathf.Clamp((int)(Progress * 5f), 0, 4);
         switch (Activity)
         {
-            case 0: return $"Лабораторная № {LabNumber}\n// {LabTask}\nint[] values = {{ 4, 8, 2, 9 }};\n" + new[] { "// Читаю условие…", "int sum = 0;", "foreach (int value in values)", "    sum += value;", "Console.WriteLine(sum);\n> Сборка успешна" }[step];
+            case 0: return StudentCode.Build(LabNumber, Record?.Variant ?? Number, false, Progress);
             case 1: return $"ТРПО · Лабораторная № {LabNumber}\n\nПорядок выполнения\n1. Изучите условие задачи.\n2. Реализуйте алгоритм.\n3. Проверьте результат.\n\nСтраница " + (step + 1) + " / 5";
             case 2: return $"ОТЧЁТ\nЛабораторная работа № {LabNumber}\n\nЦель: изучить тему «{LabTask}».\nХод работы:\n" + new[] { "Создан проект.", "Создан проект. Описаны данные.", "Реализован алгоритм.", "Добавлены результаты проверки.", "Вывод: алгоритм работает верно." }[step];
             case 3: return $"ТРПО / Задания / Лабораторная № {LabNumber}\n\nВложение: lab{LabNumber}.zip\nВложение: Отчёт.pdf\n\n" + (step < 3 ? "Загрузка работы…" : "Работа отправлена на проверку");
             case 4: return $"Группа · Варианты заданий\n\nСтудент          Вариант\n{StudentName}          {Record?.Variant ?? Number}\n\nЛабораторная № {LabNumber}\nЗадание: {LabTask}";
             case 5: return "Вы: Напиши лабораторную за меня.\n\nИИ: Вот готовое решение:\nint sum = values.Sum();\nConsole.WriteLine(sum);\n\n" + (step > 2 ? "Вы: Добавь ещё и отчёт." : "ИИ печатает…");
             case 6: return "Входящие (3)\n\nТема: Лаба готова!\nОт: одногруппник\n\nДержи мой вариант, поменяй имя.\nВложение: solution.zip\n\n" + (step > 2 ? "Вложение скачано" : "Чтение письма…");
-            case 7: return "// Готовое решение\nusing System.Linq;\n\nstatic void Main()\n{\n    var result = Solve(input);\n    Console.WriteLine(result);\n}\n\n> Вставлено 148 строк";
+            case 7: return StudentCode.Build(LabNumber, Record?.Variant ?? Number, true, Progress);
             case 8: return "SNAKE ONLINE\n\n" + new[] { "· · · ■ ■ ■ · ·\n· · · · · ■ · ●", "· · · · ■ ■ · ·\n· · · · ■ ■ · ●", "· · · · · · · ·\n· · · ■ ■ ■ ■ ●", "· · · · · · · ■\n· · · · ■ ■ ■ ■", "· · · · · ■ ■ ■\n· · · · · ■ · ·" }[step] + "\n\nСчёт: " + (step * 10 + Number);
             case 9: return "Кисть · 8 px · Цвет: синий\n\n       /\\_/\\\n      ( o.o )\n       > ^ <\n\n" + (step > 2 ? "Рисунок котика готов!" : "Рисую котика…");
-            default: return "\n\nНичего не открыто.\n\nЛабораторная не начата.";
+            case 11: return $"Лабораторная № {LabNumber}\n\nПопытка отправить отчёт…\n" + (step > 2 ? "Файл не приложен. Повторите отправку." : "Проверка вложений…");
+            case 12: return $"Лабораторная № {LabNumber}\n\nЗадание: {LabTask}\n\nВыполнено: 0%\nРабота не сдана.";
+            default: return "\n\nНичего не открыто.\n\nСтудент бездействует.";
         }
     }
 }
@@ -177,9 +193,7 @@ internal sealed class StudentScreenView
     };
     private static readonly Frame[] Mischief =
     {
-        new("Memes", 29, 33), new("Tower", 53, 28), new("Cars", 46, 28),
-        new("House", 53, 28), new("Paint", 23, 27),
-        new("Fun1", 84, 44), new("Fun2", 28, 44), new("Fun3", 84, 44)
+        new("Paint", 23, 27)
     };
 
     private static Frame[] Series(string prefix, int count, int top)
@@ -190,23 +204,22 @@ internal sealed class StudentScreenView
         return frames;
     }
 
-    private static readonly Frame[] Lab = Series("Lab", 21, 28);
     private static readonly Frame[] Manual = Series("Manual", 6, 84);
     private static readonly Frame[] Report = Series("Report", 2, 40);
     private static readonly Frame[] Submit = Series("Submit", 6, 84);
     private static readonly Frame[] Variants = Series("Variants", 3, 84);
     private static readonly Frame[] Mail = Series("Mail", 2, 84);
-    private static readonly Frame[] Solution = Series("Solution", 7, 28);
     private static readonly Frame[] Games = Series("Games", 4, 84);
     private readonly RawImage desktop;
+    private readonly StudentCodeView codeEditor;
 
     // Evidence stores the same station and revision as the live view.
     private static Frame SelectFrame(int activity, int station, int revision)
     {
         Frame[] frames = activity switch
         {
-            0 => Lab, 1 => Manual, 2 => Report, 3 => Submit, 4 => Variants,
-            5 => Ai, 6 => Mail, 7 => Solution, 8 => Games, 9 => Mischief,
+            1 => Manual, 2 => Report, 3 => Submit, 4 => Variants,
+            5 => Ai, 6 => Mail, 8 => Games, 9 => Mischief,
             _ => null
         };
         return frames == null ? null : frames[(station + revision - 2) % frames.Length];
@@ -242,6 +255,7 @@ internal sealed class StudentScreenView
         desktop = ComputerUI.Rect(Root, "Рабочий стол", Vector2.zero, size).gameObject.AddComponent<RawImage>();
         desktop.raycastTarget = false;
         desktop.enabled = false;
+        codeEditor = new StudentCodeView(Root, font, size);
 
         // The written remark lives in a frame on this single screen only.
         Vector2 framePosition;
@@ -330,17 +344,25 @@ internal sealed class StudentScreenView
         if (lockPanel) lockPanel.gameObject.SetActive(false);
         Draw(state.IsPresent ? state.Application : "Нет подключения", state.Content(), state.Activity,
             state.IsPresent ? SelectFrame(state.Activity, state.Number, state.Revision) : null,
-            state.IsPresent ? state.Record?.Note : null);
+            state.Progress, state.IsPresent ? state.Record?.Note : null);
     }
 
     public void ShowEvidence(ClassroomSession.Evidence snapshot)
     {
         Draw(snapshot.Application, snapshot.Content, snapshot.Activity,
-            SelectFrame(snapshot.Activity, snapshot.StudentIndex + 1, snapshot.Revision));
+            SelectFrame(snapshot.Activity, snapshot.StudentIndex + 1, snapshot.Revision), snapshot.Progress);
     }
 
-    private void Draw(string application, string body, int activity, Frame frame, string note = null)
+    private void Draw(string application, string body, int activity, Frame frame, float progress, string note = null)
     {
+        if ((activity == 0 || activity == 7) && application != "Нет подключения")
+        {
+            desktop.enabled = title.enabled = content.enabled = false;
+            codeEditor.Show(body, activity, progress);
+            ShowNote(note);
+            return;
+        }
+        codeEditor.Hide();
         float header = activity == 4 ? title.rectTransform.sizeDelta.y - title.rectTransform.anchoredPosition.y : 0f;
         bool showDesktop = frame != null && frame.Display(desktop, Root.sizeDelta - Vector2.up * header);
         if (showDesktop) desktop.rectTransform.anchoredPosition -= Vector2.up * header;

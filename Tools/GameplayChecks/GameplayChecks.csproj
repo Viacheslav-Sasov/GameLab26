@@ -5,5 +5,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/ClassroomSession.cs" Link="ClassroomSession.cs" />
+    <Compile Include="../../Assets/StudentActivityRules.cs" Link="StudentActivityRules.cs" />
+    <Compile Include="../../Assets/StudentCode.cs" Link="StudentCode.cs" />
+    <Compile Include="../../Assets/ClassroomEventPlan.cs" Link="ClassroomEventPlan.cs" />
+    <Compile Include="../../Assets/DesktopCalculator.cs" Link="DesktopCalculator.cs" />
   </ItemGroup>
 </Project>

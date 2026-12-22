@@ -98,6 +98,7 @@ internal sealed partial class StudentAvatar
                 r.x += .048f * glance;
                 break;
             case 3: // Отправка работы
+            case 11: // Неудачная попытка отправки
                 r = mouse;
                 click = 3;
                 if (progress >= .6f)
@@ -149,6 +150,7 @@ internal sealed partial class StudentAvatar
                 click = 1;
                 break;
             case 10: // Бездействие
+            case 12: // Незавершённая лабораторная
                 lean = -6;
                 yaw = 41 * Mathf.Sin(t * .58f);
                 pitch = -4 + 8 * breath;
@@ -181,6 +183,22 @@ internal sealed partial class StudentAvatar
             r = new(.18f, .61f, .145f);
             rightRotation = Quaternion.identity;
         }
+        if (computer.Record != null && computer.Record.NoiseUntil > time)
+        {
+            type = click = 0;
+            yaw = 35f * Mathf.Sin(t * 2);
+            r = new(.36f, shoulderHeight + .55f + .08f * glance, .22f);
+            l = lap;
+        }
+        if (computer.Record != null && computer.Record.AttentionUntil > time)
+        {
+            Vector3 teacher = transform.InverseTransformPoint(new Vector3(-.1f, 1.34f, -1.223f));
+            yaw = Mathf.Clamp(Mathf.Atan2(teacher.x, teacher.z) * Mathf.Rad2Deg, -78f, 78f);
+            type = click = 0;
+            l = lap;
+            r = new(.18f, .61f, .145f);
+        }
+
         bool showPhone = hadPhone || putAway > 0;
         if (phone.gameObject.activeSelf != showPhone) phone.gameObject.SetActive(showPhone);
         if (putAway > 0)
@@ -211,6 +229,13 @@ internal sealed partial class StudentAvatar
                 l = PhoneHome + new Vector3(0, .041f, -.08f);
                 type = 4;
             }
+        }
+
+        if (computer.Record != null && computer.Record.RollCallUntil > time)
+        {
+            type = click = 0; lean = 0; pitch = 0; yaw = 20;
+            r = new(.32f, shoulderHeight + .81f, .17f);
+            rightRotation = Quaternion.Euler(-87, 0, 0);
         }
 
         spine.localPosition = new Vector3(0, .492f + breath * .0035f, .026f);
