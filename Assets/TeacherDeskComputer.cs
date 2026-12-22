@@ -74,6 +74,8 @@ public sealed class TeacherDeskComputer : MonoBehaviour
         RefreshScreen();
     }
 
+    internal void ConnectPlayer(ClassroomEvents events) => apps.ConnectPlayer(events);
+
     internal void RefreshJournal()
     {
         journal?.Refresh();

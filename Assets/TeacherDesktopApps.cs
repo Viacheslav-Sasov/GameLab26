@@ -5,9 +5,9 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 // Desktop shortcuts and local-only utilities, with the same ray-based pointer as the other apps.
-internal sealed class TeacherDesktopApps
+internal sealed partial class TeacherDesktopApps
 {
-    internal enum App { Course, Veyon, Attendance, Report, Notes, Calculator, Archive }
+    internal enum App { Course, Veyon, Attendance, Report, Notes, Calculator, Archive, Player }
     private static readonly Color32 Ink = new(32, 48, 63, 255), Muted = new(84, 104, 118, 255),
         Accent = new(35, 109, 107, 255), Chrome = new(35, 55, 68, 255), Paper = new(244, 247, 249, 255);
     private readonly ClassroomSession session;
@@ -15,7 +15,7 @@ internal sealed class TeacherDesktopApps
     private readonly RectTransform window, notebook, calculator, archive, archiveList, archiveDetail, shortcutRoot;
     private readonly Text title, noteText, noteTitle, calcText, archiveHeading, detailCaption;
     private readonly Image minimize, close, noteField, noteDone, noteClear, archivePrev, archiveNext, archiveBack;
-    private readonly Image[] shortcuts = new Image[7], tasks = new Image[3], archiveRows = new Image[6];
+    private readonly Image[] shortcuts = new Image[8], tasks = new Image[4], archiveRows = new Image[6];
     private readonly Text[] archiveLabels = new Text[6];
     private readonly Dictionary<Image,string> calcKeys = new();
     private readonly string[] notes = new string[ClassroomSession.LabCount];
@@ -33,8 +33,8 @@ internal sealed class TeacherDesktopApps
     public TeacherDesktopApps(Transform desktop, Font font, ClassroomSession session, Action<App> launch)
     {
         this.session = session; this.font = font; this.launch = launch;
-        string[] names = { "Classroom", "Veyon", "Журнал", "Отчёт", "Блокнот", "Калькулятор", "Снимки" };
-        string[] iconNames = { "classroom", "veyon", "journal", "report", "notes", "calculator", "archive" };
+        string[] names = { "Classroom", "Veyon", "Журнал", "Отчёт", "Блокнот", "Калькулятор", "Снимки", "Плеер" };
+        string[] iconNames = { "classroom", "veyon", "journal", "report", "notes", "calculator", "archive", "play" };
         shortcutRoot = ComputerUI.Rect(desktop, "Ярлыки", Vector2.zero, new Vector2(956,448));
         for (int i = 0; i < names.Length; i++)
         {
@@ -55,6 +55,8 @@ internal sealed class TeacherDesktopApps
             caption.rectTransform.anchoredPosition = new Vector2(32,0);
             caption.rectTransform.sizeDelta = new Vector2(81,44);
         }
+        tasks[3] = ComputerUI.Panel(desktop, "Плеер", new Vector2(844,454), new Vector2(38,44), Chrome);
+        DesktopIcon(tasks[3].transform, "play", 5, 8, 28);
         window = ComputerUI.Panel(desktop, "Приложения", new Vector2(100,18), new Vector2(756,414), Paper).rectTransform;
         ComputerUI.Panel(window,"Заголовок",Vector2.zero,new Vector2(756,38),Chrome);
         title = Label(window,"",14,0,600,38,22,Color.white);
@@ -139,12 +141,14 @@ internal sealed class TeacherDesktopApps
     }
     public void Show(App app)
     {
-        active=app; typing=false;
+        active=app; typing=false; dragging=false;
         window.gameObject.SetActive(true); window.SetAsLastSibling();
         notebook.gameObject.SetActive(app==App.Notes);
         calculator.gameObject.SetActive(app==App.Calculator);
         archive.gameObject.SetActive(app==App.Archive);
         title.text=app==App.Notes?"Блокнот преподавателя":app==App.Calculator?"Калькулятор":"Архив снимков";
+        player.gameObject.SetActive(app==App.Player);
+        if(app==App.Player){title.text="Плеер"; page=audio.Track / rows.Length; RefreshPlayer();}
         if(app==App.Notes){noteLab=session.Lab; RefreshNote();}
         if(app==App.Calculator)calcText.text=arithmetic.Display;
         if(app==App.Archive){archiveIndex=-1;archivePage=0;RefreshArchive();}
@@ -156,7 +160,8 @@ internal sealed class TeacherDesktopApps
     {
         if(!Visible)return;
         if(pressed && (Hit(close,point)||Hit(minimize,point))){Hide();return;}
-        if(active==App.Notes && pressed)
+        if(active==App.Player) PlayerPointer(point,pressed);
+        else if(active==App.Notes && pressed)
         {
             if(Hit(noteField,point)){typing=true;RefreshNote();}
             else if(Hit(noteClear,point)){notes[noteLab-1]="";RefreshNote();}
@@ -216,6 +221,7 @@ internal sealed class TeacherDesktopApps
     }
     public void Tick()
     {
+        if(Visible && active==App.Player) UpdatePlayer();
         if(keyboard!=Keyboard.current)
         {
             if(keyboard!=null)keyboard.onTextInput-=OnText;

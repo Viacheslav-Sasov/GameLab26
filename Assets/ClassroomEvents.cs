@@ -12,7 +12,6 @@ internal sealed class ClassroomEvents
     private readonly AudioClip tune, chatter, eventCue;
     private readonly AudioClip[] playlist;
     private readonly ClassroomSpeech speech;
-    private readonly Texture2D playIcon, pauseIcon;
     private int track;
     private bool musicRequested, musicStarted;
     private int lab, eventIndex, student = -1, announcementVersion;
@@ -25,7 +24,6 @@ internal sealed class ClassroomEvents
     private static readonly Color32 Dark = new(22, 42, 52, 245);
     private static readonly Color32 Green = new(41, 117, 110, 255);
     private float S => Mathf.Clamp(Screen.height / 720f, .65f, 1.5f);
-    private Rect MusicRect => new(12*S, 12*S, 120*S, 32*S);
     private Rect EventRect => new(Screen.width - 302*S, 84*S, 290*S, 136*S);
     private Rect AcceptRect => new(EventRect.x+9*S, EventRect.y+94*S, 158*S, 32*S);
     private Rect SkipRect => new(EventRect.x+175*S, EventRect.y+94*S, 106*S, 32*S);
@@ -40,8 +38,14 @@ internal sealed class ClassroomEvents
         music = owner.AddComponent<AudioSource>();
         music.playOnAwake = false;
         music.volume = .32f;
-        playlist = configuredMusic == null ? Array.Empty<AudioClip>() : Array.FindAll(configuredMusic, clip => clip != null);
-        if (playlist.Length == 0) playlist = Resources.LoadAll<AudioClip>("Music");
+        static bool Usable(AudioClip clip) => clip && clip.samples > 0 && clip.frequency > 0 &&
+            clip.loadState != AudioDataLoadState.Failed;
+        playlist = configuredMusic == null ? Array.Empty<AudioClip>() : Array.FindAll(configuredMusic, Usable);
+        if (playlist.Length == 0)
+        {
+            playlist = Array.FindAll(Resources.LoadAll<AudioClip>("Music"), Usable);
+            Array.Sort(playlist, (a, b) => string.Compare(a.name, b.name, StringComparison.OrdinalIgnoreCase));
+        }
         if (playlist.Length == 0)
         {
             tune = MakeMusic();
@@ -49,8 +53,6 @@ internal sealed class ClassroomEvents
         }
         music.clip = playlist[0];
         music.loop = playlist.Length == 1;
-        playIcon = Resources.Load<Texture2D>("DesktopIcons/play");
-        pauseIcon = Resources.Load<Texture2D>("DesktopIcons/pause");
         noise = owner.AddComponent<AudioSource>();
         noise.playOnAwake = false;
         noise.volume = .65f;
@@ -74,15 +76,39 @@ internal sealed class ClassroomEvents
         speech.Stop();
     }
 
+    internal int Track => track;
+    internal int TrackCount => playlist.Length;
+    internal bool Playing => musicRequested;
+    internal float Position => music.timeSamples / (float)music.clip.frequency;
+    internal AudioClip Clip(int index) => playlist[index];
+
+    internal void PlayTrack(int index)
+    {
+        track = (index + playlist.Length) % playlist.Length;
+        music.Stop();
+        music.clip = playlist[track];
+        music.Play();
+        musicRequested = musicStarted = true;
+    }
+
+    internal void ToggleMusic()
+    {
+        if (!musicStarted) PlayTrack(track);
+        else if (musicRequested) { music.Pause(); musicRequested = false; }
+        else { music.UnPause(); musicRequested = true; }
+    }
+
+    internal void Seek(float fraction)
+    {
+        if (!musicStarted) PlayTrack(track);
+        music.timeSamples = Mathf.Clamp(Mathf.RoundToInt(fraction * music.clip.samples), 0, music.clip.samples - 1);
+    }
+
     internal void Tick(bool suspended)
     {
         speech.Tick();
-        if (musicRequested && !music.isPlaying && playlist.Length > 1)
-        {
-            track = (track+1) % playlist.Length;
-            music.clip = playlist[track];
-            music.Play();
-        }
+        if (musicRequested && !music.isPlaying && music.clip.loadState == AudioDataLoadState.Loaded)
+            PlayTrack(track + 1);
         music.volume = Time.unscaledTime < Mathf.Max(announcementUntil, rollCallSpeechUntil) ? .13f : .32f;
         if (announcementVersion != session.AnnouncementVersion)
         {
@@ -136,20 +162,6 @@ internal sealed class ClassroomEvents
     internal bool HandlePointer(Vector2 pointer, bool pressed, bool enabled)
     {
         Vector2 p = new(pointer.x, Screen.height - pointer.y);
-        if (MusicRect.Contains(p))
-        {
-            if (pressed && enabled)
-            {
-                musicRequested = !musicRequested;
-                if (musicRequested)
-                {
-                    if (musicStarted) music.UnPause();
-                    else { music.Play(); musicStarted = true; }
-                }
-                else music.Pause();
-            }
-            return true;
-        }
         if (student < 0 || !EventRect.Contains(p)) return false;
         if (pressed && enabled)
         {
@@ -167,13 +179,6 @@ internal sealed class ClassroomEvents
             strong = new GUIStyle(label) { fontStyle = FontStyle.Bold };
         }
         Vector2 p = new(pointer.x, Screen.height - pointer.y);
-        Rect media = MusicRect;
-        bool overMusic = media.Contains(p);
-        Box(media, overMusic ? new Color32(43,48,52,225) : new Color32(25,29,32,185));
-        Texture2D mediaIcon = musicRequested ? pauseIcon : playIcon;
-        if (mediaIcon != null) GUI.DrawTexture(new Rect(media.x+3*S, media.y+3*S, 26*S, 26*S), mediaIcon, ScaleMode.ScaleToFit);
-        else Text(new Rect(media.x+3*S, media.y, 26*S, media.height), musicRequested ? "Ⅱ" : "▶", label, 13);
-        Text(new Rect(media.x+31*S, media.y, media.width-35*S, media.height), "Музыка", label, 13);
         if (student >= 0)
         {
             Rect r = EventRect;
