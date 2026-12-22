@@ -224,6 +224,15 @@ internal static class Program
         Check(calc.Display=="Ошибка","Calculator handles division by zero");
         foreach(string key in new[]{"C","2",".","5","−","1","="})calc.Press(key);
         Check(calc.Display=="1.5","Calculator parses decimals");
+        calc.Press("=");
+        Check(calc.Display=="0.5","Repeated equals repeats the last operation");
+        calc.Press("C");
+        foreach(string key in new[]{"5","+","3","=","=","="})calc.Press(key);
+        Check(calc.Display=="14","Repeated addition accumulates the last operand");
+        foreach(string key in new[]{"×","2","=","="})calc.Press(key);
+        Check(calc.Display=="56","Repeated equals works for a new chained operation");
+        calc.Press("7"); calc.Press("=");
+        Check(calc.Display=="7","Typing a new number clears repeated-equals memory");
         var archive = Session();
         var shot = archive.Capture(0, 1, 5, "ИИ", "test", 1);
         Check(archive.CapturedScreens.Count==1 && archive.CapturedScreens[0]==shot,"Archive includes unreported evidence");
