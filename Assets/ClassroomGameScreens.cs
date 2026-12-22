@@ -6,8 +6,10 @@ internal sealed class ClassroomGameScreens
 {
     private const float Width = 960f;
     private const float Height = 540f;
-    private static readonly Rect Primary = new(58, 405, 260, 54);
-    private static readonly Rect Secondary = new(332, 405, 236, 54);
+    private static readonly Rect MenuStart = new(66, 316, 220, 49);
+    private static readonly Rect MenuExit = new(66, 375, 220, 43);
+    private static readonly Rect VictoryReplay = new(58, 405, 260, 54);
+    private static readonly Rect VictoryMenu = new(332, 405, 236, 54);
     private static readonly Color32 Ink = new(12, 24, 33, 255);
     private static readonly Color32 Panel = new(20, 36, 47, 255);
     private static readonly Color32 Raised = new(34, 55, 66, 255);
@@ -27,6 +29,8 @@ internal sealed class ClassroomGameScreens
 
     private enum ScreenMode { Menu, Classroom, Victory }
     internal bool OverlayVisible => mode != ScreenMode.Classroom || reloading;
+    private Rect PrimaryButton => mode == ScreenMode.Victory ? VictoryReplay : MenuStart;
+    private Rect SecondaryButton => mode == ScreenMode.Victory ? VictoryMenu : MenuExit;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ClearRestartRequest() => restartIntoClassroom = false;
@@ -56,7 +60,7 @@ internal sealed class ClassroomGameScreens
         Vector2 point = Pointer(mouse);
         bool click = mouse != null && mouse.leftButton.wasPressedThisFrame;
         bool enter = keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame);
-        if (enter || (click && Primary.Contains(point)))
+        if (enter || (click && PrimaryButton.Contains(point)))
         {
             if (mode == ScreenMode.Victory) Reload(true);
             else
@@ -65,7 +69,7 @@ internal sealed class ClassroomGameScreens
                 ReleasePause();
             }
         }
-        else if (click && Secondary.Contains(point))
+        else if (click && SecondaryButton.Contains(point))
         {
             if (mode == ScreenMode.Victory) Reload(false);
             else Quit();
@@ -80,38 +84,38 @@ internal sealed class ClassroomGameScreens
         buttonStyle ??= Style(20, Ink, true, TextAnchor.MiddleCenter);
         metricStyle ??= Style(24, White, true, TextAnchor.MiddleRight);
 
-        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color32(9, 19, 27, 195));
+        bool victory = mode == ScreenMode.Victory;
+        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color32(9, 19, 27, victory ? (byte)195 : (byte)78));
         Matrix4x4 previous = GUI.matrix;
         GUI.matrix = previous * Matrix4x4.TRS(Offset, Quaternion.identity, new Vector3(Scale, Scale, 1));
         try
         {
-            Fill(new Rect(0, 0, Width, Height), Panel);
-            Fill(new Rect(0, 0, Width, 5), Mint);
-            Fill(new Rect(652, 5, 308, 535), Raised);
             Vector2 point = Pointer(mouse);
-            if (mode == ScreenMode.Victory) DrawVictory(point);
+            if (victory)
+            {
+                Fill(new Rect(0, 0, Width, Height), Panel);
+                Fill(new Rect(0, 0, Width, 5), Mint);
+                Fill(new Rect(652, 5, 308, 535), Raised);
+                DrawVictory(point);
+                GUI.Label(new Rect(58, 475, 510, 27), "Enter  ·  основное действие", eyebrowStyle);
+            }
             else DrawMenu(point);
-            GUI.Label(new Rect(58, 475, 510, 27), "Enter  ·  основное действие", eyebrowStyle);
         }
         finally { GUI.matrix = previous; }
     }
 
     private void DrawMenu(Vector2 point)
     {
-        GUI.Label(new Rect(58, 54, 550, 27), "СИМУЛЯТОР ПРЕПОДАВАТЕЛЯ", eyebrowStyle);
-        GUI.Label(new Rect(57, 103, 560, 74), "5 лабораторок", titleStyle);
-        GUI.Label(new Rect(57, 171, 560, 74), "с Кислюк", titleStyle);
-        GUI.Label(new Rect(58, 279, 552, 37), "Распредели варианты, проследи за классом", bodyStyle);
-        GUI.Label(new Rect(58, 313, 552, 37), "и сдай отчёт по каждой работе.", bodyStyle);
-        GUI.Label(new Rect(690, 71, 222, 29), "ПЛАН ЗАНЯТИЯ", eyebrowStyle);
-        for (int i = 1; i <= ClassroomSession.LabCount; i++)
-        {
-            float y = 119 + (i - 1) * 57;
-            Fill(new Rect(690, y, 218, 1), Panel);
-            GUI.Label(new Rect(690, y + 7, 222, 38), $"Лабораторная № {i}", bodyStyle);
-        }
-        Button(Primary, "Начать игру", point, true);
-        Button(Secondary, "Выйти", point, false);
+        Fill(new Rect(32, 108, 474, 342), new Color32(18, 26, 29, 232));
+        GUI.Label(new Rect(62, 147, 414, 64), "5 лабораторок", titleStyle);
+        GUI.Label(new Rect(62, 205, 414, 64), "с Кислюк", titleStyle);
+        Button(PrimaryButton, "Начать игру", point, true);
+
+        Rect exit = SecondaryButton;
+        bool hovered = !reloading && exit.Contains(point);
+        if (hovered) Fill(exit, Raised);
+        buttonStyle.normal.textColor = hovered ? White : Muted;
+        GUI.Label(exit, "Выйти", buttonStyle);
     }
 
     private void DrawVictory(Vector2 point)
@@ -125,8 +129,8 @@ internal sealed class ClassroomGameScreens
         Metric(176, "Журналы", $"{session.VerifiedAttendanceLabs}/{ClassroomSession.LabCount}");
         Metric(233, "Замечания", session.Reports.Count.ToString());
         Metric(290, "Телефоны сданы", session.PhonesSurrendered.ToString());
-        Button(Primary, "Сыграть ещё", point, true);
-        Button(Secondary, "В главное меню", point, false);
+        Button(PrimaryButton, "Сыграть ещё", point, true);
+        Button(SecondaryButton, "В главное меню", point, false);
     }
 
     private void Metric(float y, string label, string value)
