@@ -32,6 +32,7 @@ internal sealed class VeyonMonitor
     private int selected = -1;
     private string draft = "";
     private bool noteOpen;
+    private int seenLab;
     private Keyboard typedOn;
     public bool Visible => root.gameObject.activeSelf;
     public bool Typing => noteOpen;
@@ -39,6 +40,7 @@ internal sealed class VeyonMonitor
     public VeyonMonitor(Transform desktop, Font font, StudentComputer[] students, ClassroomSession session)
     {
         this.session = session;
+        seenLab = session.Lab;
         evidence = new ClassroomSession.Evidence[students.Length];
         this.students = students;
         this.font = font;
@@ -167,6 +169,18 @@ internal sealed class VeyonMonitor
     // Characters arrive from the Input System so the teacher can type the remark in any layout.
     public void Tick()
     {
+        if (session.Lab != seenLab)
+        {
+            seenLab = session.Lab;
+            CloseNote();
+            System.Array.Clear(evidence, 0, evidence.Length);
+            if (selected >= 0)
+            {
+                ShowSnapshot(false);
+                notes.text = EvidenceText(selected);
+                UpdateNoteButton();
+            }
+        }
         HookKeyboard();
         Keyboard keyboard = Keyboard.current;
         if (!noteOpen || keyboard == null) return;
@@ -265,7 +279,9 @@ internal sealed class VeyonMonitor
         if (!visible) enlarged.Refresh(students[selected]);
         viewSnapshot.gameObject.SetActive(item != null);
         snapshotButtonLabel.text = visible ? "К прямому эфиру" : "Открыть снимок";
-        heading.text = students[selected].ComputerName + (visible ? $"  ·  Снимок · {item.CapturedAt:0} с" : "  ·  Наблюдение в реальном времени");
+        heading.text = students[selected].ComputerName + (visible
+            ? $"  ·  Снимок (ЛР № {item.Lab}) · {item.CapturedAt:0} с"
+            : "  ·  Наблюдение в реальном времени");
     }
 
     private void ShowGrid()
@@ -287,7 +303,7 @@ internal sealed class VeyonMonitor
         if (item == null) return (students[index].IsPresent
             ? "Зафиксируйте экран, затем оформите замечание.\n\nУчебная деятельность не считается нарушением."
             : "Нет подключения.\nРабочее место пустует.\n\nОтметьте отсутствие в Classroom → Участники.") + line;
-        return $"Снимок · {item.CapturedAt:0} с\n{item.ActivityName}" + line;
+        return $"Снимок · ЛР № {item.Lab} · {item.CapturedAt:0} с\n{item.ActivityName}" + line;
     }
 
     private static bool Contains(RectTransform rect, Vector3 point) => rect.rect.Contains(rect.InverseTransformPoint(point));
