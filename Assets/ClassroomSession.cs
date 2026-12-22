@@ -67,7 +67,27 @@ internal sealed class ClassroomSession
     private readonly HashSet<string> classroomEvents = new();
     private readonly bool[] submittedReports = new bool[LabCount];
     private readonly bool[] attendanceVerified = new bool[LabCount];
+    private readonly bool[] phoneChecks = new bool[LabCount];
     public bool LessonReportSubmitted => submittedReports[Lab - 1];
+    public int PhonesFoundOnDesks { get; private set; }
+    public int PhonesSurrendered { get; private set; }
+    public int ScreenIncidentCount
+    {
+        get { int count = 0; foreach (Evidence report in reports) if (report.Activity != 13) count++; return count; }
+    }
+    public int ClassroomEventCount => reports.Count - ScreenIncidentCount;
+    public int LabReportCount(int lab)
+    {
+        int count = 0;
+        foreach (Evidence report in reports) if (report.ReportedLab == lab) count++;
+        return count;
+    }
+    public int CurrentLabIncidentCount => LabReportCount(Lab);
+    public bool CurrentPhoneCheckCompleted => phoneChecks[Lab - 1];
+    public int PhoneChecksCompleted
+    {
+        get { int count = 0; foreach (bool completed in phoneChecks) if (completed) count++; return count; }
+    }
     public int SubmittedReports
     {
         get { int count = 0; foreach (bool submitted in submittedReports) if (submitted) count++; return count; }
@@ -123,6 +143,7 @@ internal sealed class ClassroomSession
             if (!student.IsPresent || student.PhoneInTray) continue;
             student.PhoneOnDesk = false; student.PhoneInTray = true; count++;
         }
+        PhonesSurrendered += count;
         Notice = $"Телефоны сдали: {count}. В коробке: {TrayPhoneCount}.";
         return count;
     }
@@ -209,6 +230,7 @@ internal sealed class ClassroomSession
     }
     public void RecordTrayCheck()
     {
+        phoneChecks[Lab - 1] = true;
         Notice = $"Телефонов в коробке: {TrayPhoneCount}.";
     }
     // Students put their phones away once the teacher walks the room.
@@ -223,6 +245,7 @@ internal sealed class ClassroomSession
             count++;
             owners.Add(student.Name);
         }
+        PhonesFoundOnDesks += count;
         Notice = count == 0
             ? "Телефоны убраны. На столах ничего лишнего."
             : $"Телефоны на столах: {count}. Убрали: {string.Join(", ", owners)}.";

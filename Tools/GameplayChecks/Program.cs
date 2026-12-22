@@ -251,6 +251,21 @@ internal static class Program
         var freshShot = stale.Capture(0, 51, 8, "Онлайн-игра", "SNAKE", 9);
         Check(freshShot != null && freshShot.Lab == 2 && stale.Report(freshShot), "Fresh evidence in the current lab is reportable");
 
+        // The session keeps an auditable summary of actions rather than losing them in UI text.
+        var stats = Session();
+        stats.RecordTrayCheck();
+        Check(stats.CurrentPhoneCheckCompleted && stats.PhoneChecksCompleted == 1, "Tray flyover marks the current lab as checked");
+        Check(stats.Report(stats.Capture(0, 70, 8, "Онлайн-игра", "SNAKE", 1)), "Stats session reports a screen incident");
+        Check(stats.ReportClassroomEvent(0, 1, 2), "Stats session reports a classroom incident");
+        Check(stats.ScreenIncidentCount == 1 && stats.ClassroomEventCount == 1 &&
+              stats.CurrentLabIncidentCount == 2 && stats.LabReportCount(1) == 2 && stats.LabReportCount(2) == 0,
+            "Incident statistics are separated by source and lab");
+        Check(stats.CountPhones() == 1 && stats.PhonesFoundOnDesks == 1, "Found desk phones are counted");
+        Check(stats.SubmitMissingPhones() == 1 && stats.PhonesSurrendered == 1, "Surrendered phones are counted");
+        Check(stats.StartNextLab() && !stats.CurrentPhoneCheckCompleted && stats.PhoneChecksCompleted == 1 &&
+              stats.CurrentLabIncidentCount == 0 && stats.ScreenIncidentCount == 1,
+            "Per-lab statistics follow the new lab while totals keep history");
+
         Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, five labs, phones, classroom events, paperwork, code editor, random events, desktop apps).");
     }
 }
