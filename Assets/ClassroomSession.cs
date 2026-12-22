@@ -92,6 +92,11 @@ internal sealed class ClassroomSession
     {
         get { int count = 0; foreach (bool submitted in submittedReports) if (submitted) count++; return count; }
     }
+    public bool AllReportsSubmitted => SubmittedReports == LabCount;
+    public string Summary =>
+        $"Отчётов: {SubmittedReports}/{LabCount} · журнал проверен: {VerifiedAttendanceLabs}/{LabCount} · " +
+        $"замечаний: {reports.Count} (снимки: {ScreenIncidentCount}, события: {ClassroomEventCount}) · " +
+        $"телефонов найдено: {PhonesFoundOnDesks}, сдано: {PhonesSurrendered}.";
     public bool SubmitLessonReport(int present, int absent, int incidents)
     {
         if (submittedReports[Lab - 1])

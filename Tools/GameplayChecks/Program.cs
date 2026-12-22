@@ -266,6 +266,25 @@ internal static class Program
               stats.CurrentLabIncidentCount == 0 && stats.ScreenIncidentCount == 1,
             "Per-lab statistics follow the new lab while totals keep history");
 
+        // The final summary is built from the same state that drives the journal UI.
+        var finals = Session();
+        for (int lab = 1; lab <= ClassroomSession.LabCount; lab++)
+        {
+            if (lab > 1) Check(finals.StartNextLab(), "Each next lab can be started for the final report");
+            Check(finals.SubmitLessonReport(2, 1, 0), "Empty lab paperwork is accepted with correct counts");
+        }
+        Check(finals.AllReportsSubmitted && finals.SubmittedReports == 5, "All five reports can be completed");
+        Check(finals.Summary.Contains("Отчётов: 5/5") && finals.Summary.Contains("журнал проверен: 0/5") &&
+              finals.Summary.Contains("замечаний: 0") && finals.Summary.Contains("телефонов найдено: 0"),
+            "Lesson summary reports paperwork, attendance, remarks and phones");
+        var summary = Session();
+        summary.Report(summary.Capture(0, 80, 8, "Онлайн-игра", "SNAKE", 1));
+        summary.ReportClassroomEvent(0, 1, 2);
+        summary.RecordTrayCheck();
+        Check(summary.Summary.Contains("Отчётов: 0/5") && summary.Summary.Contains("(снимки: 1, события: 1)") &&
+              summary.Summary.Contains("журнал проверен: 0/5") && summary.Summary.Contains("телефонов найдено: 0"),
+            "Lesson summary reflects mixed incident sources");
+
         Console.WriteLine($"PASS: {assertions} gameplay assertions (attendance, evidence, penalties, five labs, phones, classroom events, paperwork, code editor, random events, desktop apps).");
     }
 }
